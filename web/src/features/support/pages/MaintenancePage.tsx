@@ -282,33 +282,32 @@ export function MaintenancePage() {
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm table-fixed">
               <thead className="bg-slate-50 dark:bg-navy-800/60 text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="px-4 py-3 text-left">Vehicle</th>
-                  <th className="px-4 py-3 text-left">Reason & Work</th>
-                  <th className="px-4 py-3 text-left">Dates</th>
-                  <th className="px-4 py-3 text-right">Expense</th>
-                  <th className="px-4 py-3 text-left">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="w-[18%] px-4 py-3 text-left">Vehicle</th>
+                  <th className="w-[30%] px-4 py-3 text-left">Reason &amp; Work</th>
+                  <th className="w-[22%] px-4 py-3 text-left">Dates</th>
+                  <th className="w-[15%] px-4 py-3 text-right">Expense</th>
+                  <th className="w-[15%] px-4 py-3 text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-navy-800">
                 {filtered.map((m) => {
                   const veh = vehicleMap[m.vehicleId];
+                  const hasAction = m.status !== 'completed' && m.status !== 'cancelled';
                   return (
-                    <tr key={m.id}>
+                    <tr key={m.id} className="align-middle">
                       <td className="px-4 py-3">
                         <p className="font-semibold text-navy-900 dark:text-white">{m.vehicleId}</p>
                         {veh && <p className="text-xs text-slate-500">{veh.manufacturer} {veh.model}</p>}
                       </td>
                       <td className="px-4 py-3">
                         <p className="font-medium flex items-center gap-1.5">
-                          <Wrench className="h-3.5 w-3.5 text-amber-600" /> {m.title}
+                          <Wrench className="h-3.5 w-3.5 shrink-0 text-amber-600" /> {m.title}
                         </p>
                         <p className="text-xs text-slate-500">
                           {REASON_LABELS[m.maintenanceType] || m.maintenanceType}
-                          {m.technicianName ? ` · ${m.technicianName}` : ''}
                         </p>
                         {m.notes && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Work: {m.notes}</p>}
                       </td>
@@ -321,22 +320,24 @@ export function MaintenancePage() {
                         {m.costPaise > 0 ? formatPaise(m.costPaise) : '—'}
                         {m.downtimeHours > 0 && <p className="text-[11px] font-normal text-slate-500">{m.downtimeHours}h downtime</p>}
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge tone={m.status === 'completed' ? 'emerald' : m.status === 'in_progress' ? 'amber' : 'sky'}>
-                          {m.status === 'in_progress' ? 'In Maintenance' : m.status}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                        {m.status === 'scheduled' && (
-                          <Button size="sm" variant="outline" onClick={() => startScheduled(m)}>
-                            Mark Unavailable
-                          </Button>
-                        )}
-                        {m.status !== 'completed' && m.status !== 'cancelled' && (
-                          <Button size="sm" onClick={() => openCompleteModal(m)}>
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Complete & Return
-                          </Button>
-                        )}
+                      <td className="px-4 py-3 text-center">
+                        <div className="flex flex-col items-center gap-1.5">
+                          <Badge tone={m.status === 'completed' ? 'emerald' : m.status === 'in_progress' ? 'amber' : 'sky'}>
+                            {m.status === 'in_progress' ? 'In Maintenance' : m.status}
+                          </Badge>
+                          {hasAction && (
+                            <div className="flex flex-wrap justify-center gap-1">
+                              {m.status === 'scheduled' && (
+                                <Button size="sm" variant="outline" onClick={() => startScheduled(m)}>
+                                  Mark Unavailable
+                                </Button>
+                              )}
+                              <Button size="sm" onClick={() => openCompleteModal(m)}>
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Complete
+                              </Button>
+                            </div>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

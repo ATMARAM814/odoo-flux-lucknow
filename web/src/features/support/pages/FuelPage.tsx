@@ -179,10 +179,7 @@ export function FuelPage() {
               <option value="other">Other</option>
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Date" type="date" value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} required />
-            <Input label="Odometer (km)" type="number" value={form.odometerKm} onChange={(e) => setForm({ ...form, odometerKm: e.target.value })} />
-          </div>
+          <Input label="Date" type="date" value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} required />
           {form.expenseCategory === 'fuel' ? (
             <div className="grid grid-cols-3 gap-2">
               <Select label="Fuel" value={form.fuelType} onChange={(e) => setForm({ ...form, fuelType: e.target.value })}>
@@ -197,7 +194,6 @@ export function FuelPage() {
           ) : (
             <Input label="Total Cost (₹)" type="number" min="0" value={form.totalRupees} onChange={(e) => setForm({ ...form, totalRupees: e.target.value })} required />
           )}
-          <Input label="Vendor" value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit">Save Expense</Button>

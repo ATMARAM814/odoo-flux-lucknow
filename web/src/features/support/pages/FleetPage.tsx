@@ -309,10 +309,7 @@ export function FleetPage() {
             <Input label="Manufacturer" placeholder="Maruti Suzuki" value={form.manufacturer} onChange={(e) => setForm({ ...form, manufacturer: e.target.value })} required />
             <Input label="Model" placeholder="Swift" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} required />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Odometer (km)" type="number" value={form.odometerKm} onChange={(e) => setForm({ ...form, odometerKm: e.target.value })} />
-            <Input label="Insurance Expiry" type="date" value={form.insuranceExpiry} onChange={(e) => setForm({ ...form, insuranceExpiry: e.target.value })} />
-          </div>
+          <Input label="Insurance Expiry" type="date" value={form.insuranceExpiry} onChange={(e) => setForm({ ...form, insuranceExpiry: e.target.value })} />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" type="button" onClick={() => setCreateOpen(false)}>Cancel</Button>
             <Button type="submit">Add Vehicle</Button>
