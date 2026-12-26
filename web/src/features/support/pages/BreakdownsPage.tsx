@@ -43,6 +43,13 @@ export function BreakdownsPage() {
   // Only instructors report breakdowns; Admin/Staff/Mechanic monitor & handle repairs
   const canReport = user?.role === 'instructor';
   const canRepair = user?.role === 'admin' || user?.role === 'staff' || user?.role === 'mechanic';
+  const activeBreakdownVehicleIds = new Set(
+    items
+      .filter((b) => b.repairStatus !== 'repaired' && b.repairStatus !== 'closed')
+      .map((b) => b.vehicleId.toUpperCase()),
+  );
+  const selectedVehicleId = form.vehicleId.trim().toUpperCase();
+  const isBlockedForInstructor = user?.role === 'instructor' && activeBreakdownVehicleIds.has(selectedVehicleId);
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -82,6 +89,10 @@ export function BreakdownsPage() {
     e.preventDefault();
     if (!form.vehicleId) {
       toast.push('Please select a vehicle', 'error');
+      return;
+    }
+    if (isBlockedForInstructor) {
+      toast.push(`${selectedVehicleId} already has an active breakdown. Wait until admin marks it repaired & restored.`, 'error');
       return;
     }
     setSubmitting(true);
@@ -273,9 +284,14 @@ export function BreakdownsPage() {
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               required
             />
+            {isBlockedForInstructor && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200">
+                Breakdown already reported for <b>{selectedVehicleId}</b>. You cannot report another breakdown until an admin marks it repaired &amp; restored.
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button variant="danger" type="submit" loading={submitting}>Submit Breakdown Report</Button>
+              <Button variant="danger" type="submit" loading={submitting} disabled={isBlockedForInstructor}>Submit Breakdown Report</Button>
             </div>
           </form>
         </Modal>
