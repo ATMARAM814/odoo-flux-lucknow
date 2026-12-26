@@ -27,39 +27,13 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
   const [docTitle, setDocTitle] = useState("");
   const [docFile, setDocFile] = useState<File | null>(null);
   const [verifyTarget, setVerifyTarget] = useState<{ id: string; title: string } | null>(null);
-  const [parentUserId, setParentUserId] = useState("");
-  const [parentName, setParentName] = useState("");
-  const [parentPhone, setParentPhone] = useState("");
-  const [showParentSuggestions, setShowParentSuggestions] = useState(false);
-  const [knownParents, setKnownParents] = useState<{ userId: string; name: string; phone?: string | null }[]>([]);
 
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [overview, allLinks, demoUsers] = await Promise.all([
-        officeApi.getLearnerOverview(learnerId),
-        officeApi.listParentLinks().catch(() => []),
-        officeApi.getDemoUsers().catch(() => []),
-      ]);
+      const overview = await officeApi.getLearnerOverview(learnerId);
       setData(overview);
-
-      // Build searchable parent directory from demo parent accounts + existing linked parents
-      const map = new Map<string, { userId: string; name: string; phone?: string | null }>();
-      for (const u of demoUsers) {
-        if (u.role === "parent") {
-          map.set(u.userId, { userId: u.userId, name: u.displayName || u.userId });
-        }
-      }
-      for (const pl of allLinks) {
-        const existing = map.get(pl.parentUserId);
-        map.set(pl.parentUserId, {
-          userId: pl.parentUserId,
-          name: pl.parentName || existing?.name || pl.parentUserId,
-          phone: pl.parentPhone || existing?.phone || null,
-        });
-      }
-      setKnownParents(Array.from(map.values()));
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -101,26 +75,6 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
     await officeApi.saveSignature(learnerId, dataUrl, data?.learner.name);
     setNotice("Digital enrollment signature saved.");
     load();
-  };
-
-  const handleLinkParent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await officeApi.createParentLink({
-        parentUserId: parentUserId.trim(),
-        learnerId,
-        parentName: parentName.trim(),
-        parentPhone: parentPhone.trim() || null,
-        relationshipLabel: "Guardian",
-        verified: true,
-      });
-      setParentName("");
-      setParentPhone("");
-      setNotice(`Linked parent account ${parentUserId} to ${learnerId}.`);
-      load();
-    } catch (err: any) {
-      setError(err.message);
-    }
   };
 
   if (loading) return <div className="fg-card fg-empty">Loading student profile...</div>;
@@ -227,98 +181,6 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
                 </div>
               )}
 
-              {!isParent && (
-                <form onSubmit={handleLinkParent} style={{ borderTop: "1px solid var(--fg-border)", paddingTop: 12 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 650, marginBottom: 8 }}>Link Parent Account</div>
-                <div className="fg-form-grid">
-                  <div className="fg-field" style={{ position: "relative" }}>
-                    <label>Parent User ID (search or type new)</label>
-                    <input
-                      className="fg-input"
-                      required
-                      placeholder="Search P01, Rajesh, phone..."
-                      value={parentUserId}
-                      onFocus={() => setShowParentSuggestions(true)}
-                      onBlur={() => setTimeout(() => setShowParentSuggestions(false), 150)}
-                      onChange={(e) => {
-                        setParentUserId(e.target.value);
-                        setShowParentSuggestions(true);
-                      }}
-                    />
-                    {showParentSuggestions && (() => {
-                      const q = parentUserId.trim().toLowerCase();
-                      const matches = knownParents.filter(
-                        (p) =>
-                          !q ||
-                          p.userId.toLowerCase().includes(q) ||
-                          p.name.toLowerCase().includes(q) ||
-                          (p.phone || "").toLowerCase().includes(q)
-                      );
-                      if (matches.length === 0) return null;
-                      return (
-                        <div
-                          style={{
-                            position: "absolute",
-                            top: "100%",
-                            left: 0,
-                            right: 0,
-                            zIndex: 30,
-                            marginTop: 4,
-                            background: "#fff",
-                            border: "1px solid #cbd5e1",
-                            borderRadius: 9,
-                            boxShadow: "0 10px 25px rgba(15, 27, 48, 0.12)",
-                            maxHeight: 190,
-                            overflowY: "auto",
-                          }}
-                        >
-                          {matches.map((p) => (
-                            <button
-                              key={p.userId}
-                              type="button"
-                              onMouseDown={() => {
-                                setParentUserId(p.userId);
-                                setParentName(p.name.replace(/\s*\(Parent.*\)$/i, ""));
-                                setParentPhone(p.phone || "");
-                                setShowParentSuggestions(false);
-                              }}
-                              style={{
-                                display: "block",
-                                width: "100%",
-                                textAlign: "left",
-                                padding: "8px 11px",
-                                border: "none",
-                                borderBottom: "1px solid #f1f5f9",
-                                background: "transparent",
-                                cursor: "pointer",
-                              }}
-                            >
-                              <div style={{ fontWeight: 650, fontSize: 13, color: "#0f1b30" }}>
-                                {p.name} <span style={{ color: "var(--fg-accent)", fontWeight: 700 }}>({p.userId})</span>
-                              </div>
-                              {p.phone && (
-                                <div style={{ fontSize: 11.5, color: "var(--fg-muted)" }}>{p.phone}</div>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                  <div className="fg-field">
-                    <label>Parent Name</label>
-                    <input className="fg-input" placeholder="e.g., Rajesh Sharma" value={parentName} onChange={(e) => setParentName(e.target.value)} />
-                  </div>
-                  <div className="fg-field">
-                    <label>Parent Phone (optional)</label>
-                    <input className="fg-input" placeholder="e.g., 9822011000" value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} />
-                  </div>
-                </div>
-                <button className="fg-btn fg-btn-primary fg-btn-sm" style={{ marginTop: 10 }} type="submit">
-                  Link Parent
-                </button>
-              </form>
-              )}
             </div>
           </div>
         )}
