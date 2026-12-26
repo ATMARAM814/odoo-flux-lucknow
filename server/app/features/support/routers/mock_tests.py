@@ -142,6 +142,16 @@ def get_scheduled_overview(
         text("SELECT learner_id, email FROM core_users WHERE role = 'learner' AND learner_id IS NOT NULL")
     ).mappings().all()
     login_email_by_learner = {u["learner_id"]: u["email"] for u in user_rows}
+    enr_rows = db.execute(
+        text(
+            "SELECT learner_id, course_name_snapshot FROM office_enrollments "
+            "WHERE status IN ('active', 'completed')"
+        )
+    ).mappings().all()
+    enrolled_by_learner: dict[str, list[str]] = defaultdict(list)
+    for e in enr_rows:
+        if e["learner_id"]:
+            enrolled_by_learner[e["learner_id"]].append(e["course_name_snapshot"] or "Course")
 
     # All attempts grouped by learner
     attempts = db.query(MockAttempt).order_by(MockAttempt.created_at.desc()).all()
@@ -177,6 +187,8 @@ def get_scheduled_overview(
                 "email": l["email"],
                 "loginEmail": login_email_by_learner.get(lid),
                 "hasAccount": lid in login_email_by_learner,
+                "isEnrolled": len(enrolled_by_learner[lid]) > 0,
+                "enrolledCourses": enrolled_by_learner[lid],
                 "documentStatus": l["document_status"],
                 "totalAttempts": len(la),
                 "latestScorePercent": latest,
@@ -242,6 +254,20 @@ def schedule_mock_test(
         ).mappings().first()
     if not row:
         raise AppError(404, "LEARNER_NOT_FOUND", f"Learner '{payload.learner_id}' not found")
+
+    enrolled_count = db.execute(
+        text(
+            "SELECT COUNT(*) FROM office_enrollments "
+            "WHERE learner_id = :lid AND status IN ('active', 'completed')"
+        ),
+        {"lid": row["id"]},
+    ).scalar() or 0
+    if int(enrolled_count) == 0:
+        raise AppError(
+            409,
+            "LEARNER_NOT_ENROLLED",
+            "Cannot schedule a mock test: learner has not enrolled in any course.",
+        )
 
     rec = ScheduledMockTest(
         id=f"STST-{uuid.uuid4().hex[:8].upper()}",

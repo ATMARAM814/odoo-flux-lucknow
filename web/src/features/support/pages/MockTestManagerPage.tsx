@@ -52,6 +52,8 @@ interface LearnerOverviewRow {
   email: string | null;
   loginEmail?: string | null;
   hasAccount?: boolean;
+  isEnrolled?: boolean;
+  enrolledCourses?: string[];
   documentStatus: string | null;
   totalAttempts: number;
   latestScorePercent: number;
@@ -168,6 +170,10 @@ export function MockTestManagerPage() {
   );
 
   const openSchedule = (row: LearnerOverviewRow) => {
+    if (row.isEnrolled === false) {
+      toast.push('Cannot schedule a test: learner is not enrolled in any course.', 'error');
+      return;
+    }
     setScheduleTarget(row);
     setForm({ testType: 'mcq', scheduledDate: getTodayIst(), notes: '' });
   };
@@ -465,9 +471,13 @@ export function MockTestManagerPage() {
                             <Lock className="h-3.5 w-3.5" /> Lock
                           </Button>
                         )}
-                        <Button size="sm" variant={l.activeScheduledTest ? 'outline' : 'primary'} onClick={() => openSchedule(l)}>
-                          <CalendarPlus className="h-3.5 w-3.5" /> {l.readinessStatus === 'needs_prep' ? 'Retest' : 'Schedule Test'}
-                        </Button>
+                        {l.isEnrolled === false ? (
+                          <Badge tone="slate">Not Enrolled</Badge>
+                        ) : (
+                          <Button size="sm" variant={l.activeScheduledTest ? 'outline' : 'primary'} onClick={() => openSchedule(l)}>
+                            <CalendarPlus className="h-3.5 w-3.5" /> {l.readinessStatus === 'needs_prep' ? 'Retest' : 'Schedule Test'}
+                          </Button>
+                        )}
                         {l.activeScheduledTest && (
                           <Button size="sm" variant="ghost" onClick={() => handleCancel(l.activeScheduledTest!)} title="Cancel">
                             <Trash2 className="h-3.5 w-3.5 text-rose-600" />
