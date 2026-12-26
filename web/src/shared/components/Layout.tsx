@@ -30,6 +30,7 @@ import {
   TrendingUp,
   User,
   UserCheck,
+  UserPlus,
   Users,
   Wallet,
   Wrench,
@@ -86,6 +87,7 @@ export function Layout({
     {
       label: 'Account',
       items: [
+        { to: '/student/connect-parent', label: 'Connect Parent', icon: <UserPlus className="h-4 w-4" /> },
         { to: '/student/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
         { to: '/student/support', label: 'Feedback & Support', icon: <MessageSquare className="h-4 w-4" /> },
         { to: '/student/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
@@ -134,6 +136,7 @@ export function Layout({
         { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/billing', label: 'Billing & Payments', icon: <CreditCard className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/support/mock-test', label: 'Mock Test Management', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['staff', 'admin'] },
       ],
     },
     {
@@ -145,6 +148,7 @@ export function Layout({
         { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <Users className="h-4 w-4" />, roles: ['staff'] },
         { to: '/operations/instructor-log', label: 'Lesson Feedback', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['staff', 'instructor'] },
         { to: '/operations/parent', label: 'Parent Portal', icon: <UserCheck className="h-4 w-4" />, roles: ['parent'] },
+        { to: '/operations/parent-requests', label: 'Child Requests', icon: <UserPlus className="h-4 w-4" />, roles: ['parent'] },
         { to: '/operations/disruptions', label: 'Disruptions', icon: <AlertTriangle className="h-4 w-4" />, roles: ['staff'] },
         { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <Search className="h-4 w-4" />, roles: ['staff', 'instructor'] },
         { to: '/operations/profile', label: 'My Profile', icon: <User className="h-4 w-4" />, roles: ['instructor'] },

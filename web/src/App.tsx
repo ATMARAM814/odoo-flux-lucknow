@@ -13,6 +13,7 @@ const AdminDashboardPage = lazy(() => import('./features/admin/AdminDashboardPag
 
 const StudentDashboardPage = lazy(() => import('./features/student/pages/StudentDashboardPage').then((m) => ({ default: m.StudentDashboardPage })));
 const StudentProfilePortalPage = lazy(() => import('./features/student/pages/StudentProfilePortalPage').then((m) => ({ default: m.StudentProfilePortalPage })));
+const StudentConnectParentPage = lazy(() => import('./features/student/pages/StudentConnectParentPage').then((m) => ({ default: m.StudentConnectParentPage })));
 const StudentCoursePage = lazy(() => import('./features/student/pages/StudentCoursePage').then((m) => ({ default: m.StudentCoursePage })));
 const StudentExploreCoursesPage = lazy(() => import('./features/student/pages/StudentExploreCoursesPage').then((m) => ({ default: m.StudentExploreCoursesPage })));
 const StudentBookLessonPage = lazy(() => import('./features/student/pages/StudentBookLessonPage').then((m) => ({ default: m.StudentBookLessonPage })));
@@ -117,6 +118,7 @@ export default function App() {
           {/* Unified Student Portal */}
           <Route path="/student/dashboard" element={<StudentDashboardPage />} />
           <Route path="/student/profile" element={<StudentProfilePortalPage />} />
+          <Route path="/student/connect-parent" element={<StudentConnectParentPage />} />
           <Route path="/student/course" element={<StudentCoursePage />} />
           <Route path="/student/courses" element={<StudentExploreCoursesPage />} />
           <Route path="/student/book" element={<StudentBookLessonPage />} />

@@ -12,6 +12,7 @@ const MyLessonsPage = lazy(() => import('./pages/MyLessonsPage').then((m) => ({ 
 const InstructorProgressPage = lazy(() => import('./pages/InstructorProgressPage').then((m) => ({ default: m.InstructorProgressPage })))
 const ProgressDashboardPage = lazy(() => import('./pages/ProgressDashboardPage').then((m) => ({ default: m.ProgressDashboardPage })))
 const ParentPortalPage = lazy(() => import('./pages/ParentPortalPage').then((m) => ({ default: m.ParentPortalPage })))
+const ParentRequestsPage = lazy(() => import('./pages/ParentRequestsPage').then((m) => ({ default: m.ParentRequestsPage })))
 const DisruptionsPage = lazy(() => import('./pages/DisruptionsPage').then((m) => ({ default: m.DisruptionsPage })))
 const DriverLookupPage = lazy(() => import('./pages/DriverLookupPage').then((m) => ({ default: m.DriverLookupPage })))
 
@@ -41,6 +42,7 @@ export const OperationsRouter: React.FC = () => {
         <Route path="instructor-log" element={<InstructorProgressPage />} />
         <Route path="progress/:learnerId" element={<ProgressDashboardPage />} />
         <Route path="parent" element={<ParentPortalPage />} />
+        <Route path="parent-requests" element={<ParentRequestsPage />} />
         <Route path="disruptions" element={<DisruptionsPage />} />
         <Route path="driver-lookup" element={<DriverLookupPage />} />
         </Routes>
