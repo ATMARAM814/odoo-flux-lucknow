@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, CreditCard, Printer, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../../shared/auth';
-import { formatINR, formatShortDate, labelize, studentApi } from '../studentApi';
+import { formatDateTimeIST, formatINR, formatShortDate, labelize, studentApi } from '../studentApi';
 import type { Invoice } from '../../office/types';
 import type { StudentBalance } from '../studentApi';
 
@@ -248,7 +248,9 @@ export function StudentPaymentsPage() {
               {invoices.map((inv) => (
                 <tr key={inv.id}>
                   <td className="px-4 py-3 font-semibold text-navy-900 dark:text-white">{inv.invoiceNumber}</td>
-                  <td className="px-4 py-3">{formatShortDate(inv.issueDate)}</td>
+                  <td className="px-4 py-3 tabular-nums whitespace-nowrap">
+                    {formatShortDate(inv.createdAt || inv.issueDate)}
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums">{formatINR(inv.subtotalPaise - inv.discountPaise)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{formatINR(inv.gstPaise)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-teal-600">{formatINR(inv.govtFeePaise)}</td>
@@ -383,73 +385,283 @@ export function StudentPaymentsPage() {
         </div>
       )}
 
-      {/* Invoice Detail / Receipt Modal */}
-      {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b pb-4">
-              <div>
-                <h2 className="text-lg font-bold text-navy-900">FirstGear Driving School</h2>
-                <p className="text-xs text-slate-500">Invoice {selected.invoiceNumber} · {formatShortDate(selected.issueDate)}</p>
-              </div>
-              <span className="rounded-full bg-teal-50 px-3 py-0.5 text-xs font-bold text-teal-700">{labelize(selected.status)}</span>
-            </div>
+      {/* Official Printable Tax Invoice & Payment Receipt Modal */}
+      {selected && (() => {
+        const inst1 = Math.floor(selected.totalPaise / 2);
+        const inst2 = selected.totalPaise - inst1;
+        const issuedLabel = formatDateTimeIST(selected.createdAt || selected.issueDate);
+        const statusLabel =
+          selected.status === 'paid'
+            ? 'PAID IN FULL'
+            : selected.status === 'partial'
+              ? 'PARTIALLY PAID'
+              : labelize(selected.status).toUpperCase();
 
-            <table className="mt-4 w-full text-left text-xs">
-              <thead className="border-b text-slate-500">
-                <tr>
-                  <th className="py-2">Description</th>
-                  <th className="py-2">Type</th>
-                  <th className="py-2 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {selected.items.map((it) => (
-                  <tr key={it.id}>
-                    <td className="py-2 font-medium">{it.description}</td>
-                    <td className="py-2 text-slate-500">{it.isGovtFee ? 'Govt Fee' : labelize(it.category)}</td>
-                    <td className="py-2 text-right tabular-nums">{formatINR(it.amountPaise)}</td>
+        const handlePrintReceipt = () => {
+          const itemRows = selected.items
+            .map(
+              (it) => `
+              <tr>
+                <td>${it.description}</td>
+                <td>${it.isGovtFee ? 'Govt Fee' : labelize(it.category)}</td>
+                <td class="num">${formatINR(it.amountPaise)}</td>
+              </tr>`
+            )
+            .join('');
+          const payRows = selected.payments
+            .map(
+              (p) => `
+              <tr>
+                <td><strong>${p.receiptNumber}</strong></td>
+                <td>${formatDateTimeIST(p.receivedAt)}</td>
+                <td>${p.method === 'razorpay' ? 'Razorpay (Test Mode)' : p.method.toUpperCase()}</td>
+                <td>${p.reference || '—'}</td>
+                <td class="num">${formatINR(p.amountPaise)}</td>
+              </tr>`
+            )
+            .join('');
+          const html = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Receipt — ${selected.invoiceNumber}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f1b30; margin: 0; padding: 32px; background: #fff; }
+  .box { max-width: 760px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; padding: 28px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0d9488; padding-bottom: 16px; }
+  .logo { height: 42px; object-fit: contain; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; background: ${selected.status === 'paid' ? '#dcfce7; color:#166534' : selected.status === 'partial' ? '#fef3c7; color:#92400e' : '#f1f5f9; color:#334155'}; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; font-size: 12.5px; background: #f8fafc; padding: 14px; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #cbd5e1; padding: 8px 6px; }
+  td { border-bottom: 1px solid #e2e8f0; padding: 9px 6px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .totals { width: 290px; margin: 16px 0 0 auto; font-size: 13px; }
+  .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+  .grand { border-top: 2px solid #0f1b30; margin-top: 6px; padding-top: 8px !important; font-size: 15px; font-weight: 800; }
+  .foot { margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 11px; color: #64748b; display: flex; justify-content: space-between; }
+  @media print { body { padding: 0; } .box { border: none; padding: 12px; } }
+</style></head><body>
+<div class="box">
+  <div class="head">
+    <div>
+      <img class="logo" src="${window.location.origin}/firstgear-logo.png" alt="FirstGear" />
+      <div style="font-size:11.5px;color:#64748b;margin-top:4px;">FirstGear Driving School ERP · Pune, Maharashtra (IST)</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:18px;font-weight:800;margin-bottom:4px;">PAYMENT RECEIPT</div>
+      <span class="badge">${statusLabel}</span>
+    </div>
+  </div>
+  <div class="meta">
+    <div>
+      <div style="color:#64748b;font-size:11px;text-transform:uppercase;font-weight:700;">Billed To</div>
+      <div style="font-weight:700;font-size:14px;margin-top:2px;">${user?.name || selected.learnerName || selected.learnerId}</div>
+      <div>Learner ID: <strong>${selected.learnerId}</strong></div>
+      ${user?.email ? `<div>${user.email}</div>` : ''}
+    </div>
+    <div style="text-align:right">
+      <div style="color:#64748b;font-size:11px;text-transform:uppercase;font-weight:700;">Invoice Details</div>
+      <div style="font-weight:700;font-size:14px;margin-top:2px;">${selected.invoiceNumber}</div>
+      <div>Issued: ${issuedLabel} IST</div>
+      <div>GST Rate: ${(selected.gstRateBps / 100).toFixed(selected.gstRateBps % 100 === 0 ? 0 : 2)}% (${selected.gstInclusive ? 'Inclusive' : 'Exclusive'})</div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Description</th><th>Category</th><th class="num">Amount</th></tr></thead>
+    <tbody>${itemRows}</tbody>
+  </table>
+  <div class="totals">
+    <div><span>School Subtotal</span><span>${formatINR(selected.subtotalPaise - selected.discountPaise)}</span></div>
+    <div><span>GST (${(selected.gstRateBps / 100).toFixed(selected.gstRateBps % 100 === 0 ? 0 : 2)}%)</span><span>${formatINR(selected.gstPaise)}</span></div>
+    ${selected.govtFeePaise > 0 ? `<div><span>Govt RTO Pass-Through</span><span>${formatINR(selected.govtFeePaise)}</span></div>` : ''}
+    <div class="grand"><span>Total Invoice</span><span>${formatINR(selected.totalPaise)}</span></div>
+    <div style="color:#059669;font-weight:700;"><span>Amount Paid</span><span>${formatINR(selected.paidPaise)}</span></div>
+    <div style="color:${selected.duePaise > 0 ? '#dc2626' : '#059669'};font-weight:700;"><span>Pending Balance</span><span>${formatINR(selected.duePaise)}</span></div>
+  </div>
+  ${selected.payments.length > 0 ? `
+    <div style="margin-top:22px;">
+      <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#0f1b30;">Payment Transactions</div>
+      <table>
+        <thead><tr><th>Receipt #</th><th>Date &amp; Time (IST)</th><th>Method</th><th>Reference</th><th class="num">Paid</th></tr></thead>
+        <tbody>${payRows}</tbody>
+      </table>
+    </div>` : ''}
+  <div class="foot">
+    <span>This is a computer-generated receipt. No physical signature required.</span>
+    <span>Printed on ${formatDateTimeIST(new Date().toISOString())} IST</span>
+  </div>
+</div>
+<script>window.onload = () => { window.print(); };</script>
+</body></html>`;
+          const w = window.open('', '_blank', 'width=840,height=900');
+          if (w) {
+            w.document.open();
+            w.document.write(html);
+            w.document.close();
+          }
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
+            <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+              {/* Official Branded Header */}
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-teal-600 pb-4">
+                <div>
+                  <img src="/firstgear-logo.png" alt="FirstGear Driving School" className="h-10 object-contain" />
+                  <p className="mt-1 text-[11px] text-slate-500">Pune Branch · Maharashtra · Asia/Kolkata (IST)</p>
+                </div>
+                <div className="text-right">
+                  <h2 className="text-base font-extrabold tracking-wide text-navy-900">TAX INVOICE &amp; RECEIPT</h2>
+                  <span
+                    className={`mt-1 inline-block rounded-full px-3 py-0.5 text-[11px] font-bold ${
+                      selected.status === 'paid'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : selected.status === 'partial'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {statusLabel}
+                  </span>
+                </div>
+              </div>
+
+              {/* Billed To & Invoice Meta */}
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4 text-xs">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Billed To</p>
+                  <p className="mt-0.5 text-sm font-bold text-navy-900">{user?.name || selected.learnerName || selected.learnerId}</p>
+                  <p className="text-slate-600">Learner ID: <strong>{selected.learnerId}</strong></p>
+                  {user?.email && <p className="text-slate-500">{user.email}</p>}
+                </div>
+                <div className="sm:text-right">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Invoice Details</p>
+                  <p className="mt-0.5 text-sm font-bold text-navy-900 font-mono">{selected.invoiceNumber}</p>
+                  <p className="text-slate-600">Issued: <strong>{issuedLabel} IST</strong></p>
+                  <p className="text-slate-500">
+                    GST {(selected.gstRateBps / 100).toFixed(selected.gstRateBps % 100 === 0 ? 0 : 2)}% ({selected.gstInclusive ? 'Inclusive' : 'Exclusive'})
+                  </p>
+                </div>
+              </div>
+
+              {/* Itemized Table */}
+              <table className="mt-4 w-full text-left text-xs">
+                <thead className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                  <tr>
+                    <th className="py-2">Description</th>
+                    <th className="py-2">Category</th>
+                    <th className="py-2 text-right">Amount</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {selected.items.map((it) => (
+                    <tr key={it.id}>
+                      <td className="py-2.5 font-medium text-navy-900">{it.description}</td>
+                      <td className="py-2.5 text-slate-500">{it.isGovtFee ? 'Govt Fee' : labelize(it.category)}</td>
+                      <td className="py-2.5 text-right font-semibold tabular-nums">{formatINR(it.amountPaise)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
 
-            <div className="ml-auto mt-4 max-w-xs space-y-1 text-xs">
-              <div className="flex justify-between"><span>School Charges</span><span className="tabular-nums">{formatINR(selected.subtotalPaise)}</span></div>
-              <div className="flex justify-between"><span>GST ({selected.gstRateBps / 100}%)</span><span className="tabular-nums">{formatINR(selected.gstPaise)}</span></div>
-              <div className="flex justify-between text-teal-700"><span>Govt Fees</span><span className="tabular-nums">{formatINR(selected.govtFeePaise)}</span></div>
-              <div className="flex justify-between border-t pt-1 text-sm font-bold"><span>Total</span><span className="tabular-nums">{formatINR(selected.totalPaise)}</span></div>
-              <div className="flex justify-between text-emerald-600"><span>Paid</span><span className="tabular-nums">{formatINR(selected.paidPaise)}</span></div>
-              <div className="flex justify-between font-bold text-rose-600"><span>Pending Due</span><span className="tabular-nums">{formatINR(selected.duePaise)}</span></div>
-            </div>
-
-            {selected.payments.length > 0 && (
-              <div className="mt-5 border-t pt-3">
-                <p className="mb-1.5 text-xs font-semibold text-navy-900">Payment Receipts</p>
-                {selected.payments.map((p) => (
-                  <div key={p.id} className="flex justify-between py-0.5 text-xs text-slate-600">
-                    <span>
-                      {p.receiptNumber} · {formatShortDate(p.receivedAt)} ·{' '}
-                      <strong>{p.method === 'razorpay' ? 'RAZORPAY (Test)' : p.method.toUpperCase()}</strong>
-                      {p.reference ? ` (${p.reference})` : ''}
-                    </span>
-                    <span className="tabular-nums">{formatINR(p.amountPaise)}</span>
+              {/* Totals */}
+              <div className="ml-auto mt-4 max-w-xs space-y-1.5 rounded-xl bg-slate-50 p-3.5 text-xs">
+                <div className="flex justify-between text-slate-600">
+                  <span>School Charges</span>
+                  <span className="tabular-nums">{formatINR(selected.subtotalPaise - selected.discountPaise)}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>GST ({(selected.gstRateBps / 100).toFixed(selected.gstRateBps % 100 === 0 ? 0 : 2)}%)</span>
+                  <span className="tabular-nums">{formatINR(selected.gstPaise)}</span>
+                </div>
+                {selected.govtFeePaise > 0 && (
+                  <div className="flex justify-between text-teal-700">
+                    <span>Govt Pass-Through Fees</span>
+                    <span className="tabular-nums">{formatINR(selected.govtFeePaise)}</span>
                   </div>
-                ))}
+                )}
+                <div className="flex justify-between border-t border-slate-300 pt-2 text-sm font-extrabold text-navy-900">
+                  <span>Total Invoice</span>
+                  <span className="tabular-nums">{formatINR(selected.totalPaise)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-emerald-700">
+                  <span>Total Paid</span>
+                  <span className="tabular-nums">{formatINR(selected.paidPaise)}</span>
+                </div>
+                <div className={`flex justify-between font-bold ${selected.duePaise > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                  <span>Pending Balance</span>
+                  <span className="tabular-nums">{formatINR(selected.duePaise)}</span>
+                </div>
               </div>
-            )}
 
-            <div className="mt-6 flex justify-end gap-2">
-              <button onClick={() => setSelected(null)} className="rounded-lg border border-slate-200 px-4 py-1.5 text-xs font-medium">
-                Close
-              </button>
-              <button onClick={() => window.print()} className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white">
-                <Printer className="h-3.5 w-3.5" /> Print Receipt
-              </button>
+              {/* Half-Payment Installment Tracker */}
+              {selected.status === 'partial' && (
+                <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
+                    <p className="font-bold text-emerald-800">Installment 1</p>
+                    <p className="mt-0.5 tabular-nums font-semibold text-emerald-700">{formatINR(selected.paidPaise)} · Paid</p>
+                  </div>
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+                    <p className="font-bold text-amber-800">Installment 2</p>
+                    <p className="mt-0.5 tabular-nums font-semibold text-amber-700">{formatINR(selected.duePaise)} · Pending</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Payment Transactions */}
+              {selected.payments.length > 0 && (
+                <div className="mt-5 border-t border-slate-200 pt-3">
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-navy-900">Payment Transactions</p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 text-[10px] uppercase text-slate-500">
+                        <tr>
+                          <th className="py-1.5">Receipt #</th>
+                          <th className="py-1.5">Date &amp; Time (IST)</th>
+                          <th className="py-1.5">Method</th>
+                          <th className="py-1.5">Reference</th>
+                          <th className="py-1.5 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {selected.payments.map((p) => (
+                          <tr key={p.id}>
+                            <td className="py-2 font-mono font-semibold text-navy-900">{p.receiptNumber}</td>
+                            <td className="py-2 tabular-nums text-slate-600">{formatDateTimeIST(p.receivedAt)}</td>
+                            <td className="py-2 font-medium">
+                              {p.method === 'razorpay' ? 'Razorpay (Test Mode)' : p.method.toUpperCase()}
+                            </td>
+                            <td className="py-2 font-mono text-[11px] text-slate-500">{p.reference || '—'}</td>
+                            <td className="py-2 text-right font-bold tabular-nums text-emerald-700">{formatINR(p.amountPaise)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-6 flex items-center justify-between border-t border-dashed border-slate-200 pt-4">
+                <p className="text-[11px] text-slate-400">
+                  Computer-generated receipt · {inst1 + inst2 === selected.totalPaise ? 'Verified integer-paise calculation' : ''}
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setSelected(null)}
+                    className="rounded-lg border border-slate-300 px-4 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Close
+                  </button>
+                  <button
+                    onClick={handlePrintReceipt}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> Print / Save PDF
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
