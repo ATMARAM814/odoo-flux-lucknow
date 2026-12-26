@@ -5,6 +5,7 @@ import { useAuth } from '../../../shared/auth';
 import { formatDateTime } from '../../../shared/types';
 import { Badge, Button, Card, ErrorBanner, Input, LoadingState, Modal, PageHeader, Select, Textarea } from '../../../shared/components/ui';
 import { useToast } from '../../../shared/components/Toast';
+import { Vehicle } from '../types';
 
 interface Breakdown {
   id: string;
@@ -26,57 +27,87 @@ export function BreakdownsPage() {
   const { user } = useAuth();
   const toast = useToast();
   const [items, setItems] = useState<Breakdown[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [stats, setStats] = useState<Array<{ vehicleId: string; breakdownCount: number }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
-    vehicleId: 'V07',
-    location: 'Baner Road, Pune',
-    description: 'Car 7 will not start — learner waiting at gate',
-    severity: 'critical',
+    vehicleId: '',
+    location: '',
+    description: '',
+    severity: 'high',
   });
 
+  // Only instructors report breakdowns; Admin/Staff/Mechanic monitor & handle repairs
+  const canReport = user?.role === 'instructor';
   const canRepair = user?.role === 'admin' || user?.role === 'staff' || user?.role === 'mechanic';
 
-  const load = async () => {
-    setLoading(true);
+  const load = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
-      const [list, st] = await Promise.all([
+      const [list, st, vList] = await Promise.all([
         apiRequest<Breakdown[]>('/support/breakdowns'),
-        canRepair ? apiRequest<Array<{ vehicleId: string; breakdownCount: number }>>('/support/breakdowns/stats') : Promise.resolve([]),
+        canRepair
+          ? apiRequest<Array<{ vehicleId: string; breakdownCount: number }>>('/support/breakdowns/stats')
+          : Promise.resolve([]),
+        apiRequest<Vehicle[]>('/support/vehicles'),
       ]);
       setItems(list);
       setStats(st);
+      setVehicles(vList);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load breakdowns');
+      if (!silent) setError(e instanceof Error ? e.message : 'Failed to load breakdowns');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
+  // Initial load + automatic 15-second real-time refresh from Supabase
   useEffect(() => {
     load();
+    const timer = setInterval(() => load(true), 15000);
+    return () => clearInterval(timer);
   }, []);
+
+  const openReportModal = () => {
+    const firstVeh = vehicles.find((v) => v.status !== 'breakdown')?.id || vehicles[0]?.id || '';
+    setForm({ vehicleId: firstVeh, location: '', description: '', severity: 'high' });
+    setOpen(true);
+  };
 
   const handleReport = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.vehicleId) {
+      toast.push('Please select a vehicle', 'error');
+      return;
+    }
+    setSubmitting(true);
     try {
       const key = `DSP-${form.vehicleId.toUpperCase()}-${Date.now()}`;
       const res = await apiRequest<Breakdown>('/support/breakdowns', {
         method: 'POST',
         idempotencyKey: key,
-        body: JSON.stringify({ ...form, vehicleId: form.vehicleId.toUpperCase(), disruptionId: key }),
+        body: JSON.stringify({
+          vehicleId: form.vehicleId,
+          location: form.location.trim(),
+          description: form.description.trim(),
+          severity: form.severity,
+          disruptionId: key,
+        }),
       });
       toast.push(
-        `Breakdown logged. ${res.reassignedLessons.length} reassigned, ${res.needsRebookingLessons.length} need rebooking.`,
+        `Breakdown reported for ${res.vehicleId}. ${res.reassignedLessons.length} reassigned, ${res.needsRebookingLessons.length} need rebooking.`,
         'success',
       );
       setOpen(false);
       load();
     } catch (e) {
       toast.push(e instanceof Error ? e.message : 'Failed to report breakdown', 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -97,11 +128,22 @@ export function BreakdownsPage() {
     <div>
       <PageHeader
         title="Vehicle Breakdowns & Disruptions"
-        subtitle="Immediate blocking, mechanic alerts, idempotent Operations disruption dispatch & reassignment tracking"
+        subtitle={
+          canReport
+            ? 'Report an on-road vehicle breakdown immediately to alert maintenance and reassign upcoming lessons'
+            : 'Real-time feed of vehicle breakdowns reported by instructors · Auto-refreshes every 15 seconds'
+        }
         actions={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={load}><RefreshCw className="h-4 w-4" /></Button>
-            <Button variant="danger" onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Report Breakdown</Button>
+          <div className="flex items-center gap-2">
+            <Badge tone="emerald">Live</Badge>
+            <Button variant="outline" onClick={() => load()} title="Refresh now">
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+            {canReport && (
+              <Button variant="danger" onClick={openReportModal}>
+                <Plus className="h-4 w-4" /> Report Breakdown
+              </Button>
+            )}
           </div>
         }
       />
@@ -119,12 +161,14 @@ export function BreakdownsPage() {
         </Card>
       )}
 
-      {error && <div className="mb-4"><ErrorBanner message={error} onRetry={load} /></div>}
+      {error && <div className="mb-4"><ErrorBanner message={error} onRetry={() => load()} /></div>}
       {loading ? (
         <LoadingState />
       ) : items.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-slate-500">
-          No breakdowns reported. Click &ldquo;Report Breakdown&rdquo; to simulate the Car 7 (V07) scenario.
+        <Card className="p-10 text-center text-sm text-slate-500">
+          {canReport
+            ? 'No breakdowns reported yet. Click "Report Breakdown" if your assigned vehicle has an issue.'
+            : 'No breakdowns reported by instructors yet.'}
         </Card>
       ) : (
         <div className="space-y-4">
@@ -132,7 +176,7 @@ export function BreakdownsPage() {
             <Card key={b.id} className="p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <AlertTriangle className="h-5 w-5 text-rose-600" />
                     <h3 className="text-base font-bold text-navy-900 dark:text-white">{b.vehicleId} · {b.location}</h3>
                     <Badge tone={b.severity === 'critical' ? 'rose' : 'amber'}>{b.severity}</Badge>
@@ -142,7 +186,7 @@ export function BreakdownsPage() {
                   </div>
                   <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{b.description}</p>
                   <p className="mt-1 text-xs text-slate-500">
-                    Reported by {b.reportedByName} · {formatDateTime(b.reportedAt)} · Disruption ID: <code className="text-[11px]">{b.disruptionId}</code>
+                    Reported by <b>{b.reportedByName}</b> · {formatDateTime(b.reportedAt)} · Disruption ID: <code className="text-[11px]">{b.disruptionId}</code>
                   </p>
                 </div>
                 {canRepair && b.repairStatus !== 'repaired' && b.repairStatus !== 'closed' && (
@@ -187,25 +231,55 @@ export function BreakdownsPage() {
         </div>
       )}
 
-      <Modal open={open} title="Report Vehicle Breakdown" onClose={() => setOpen(false)}>
-        <form onSubmit={handleReport} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Vehicle ID" value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })} required />
-            <Select label="Severity" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="critical">Critical</option>
-            </Select>
-          </div>
-          <Input label="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} required />
-          <Textarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required />
-          <div className="flex justify-end gap-2 pt-2" >
-            <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button variant="danger" type="submit" >Dispatch Breakdown Alert</Button>
-          </div>
-        </form>
-      </Modal>
+      {canReport && (
+        <Modal open={open} title="Report Vehicle Breakdown" onClose={() => setOpen(false)}>
+          <form onSubmit={handleReport} className="space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Select
+                label="Vehicle"
+                value={form.vehicleId}
+                onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
+                required
+              >
+                <option value="">Select vehicle...</option>
+                {vehicles.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.id} · {v.manufacturer} {v.model} ({v.registrationNumber})
+                  </option>
+                ))}
+              </Select>
+              <Select
+                label="Severity"
+                value={form.severity}
+                onChange={(e) => setForm({ ...form, severity: e.target.value })}
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </Select>
+            </div>
+            <Input
+              label="Current Location"
+              placeholder="e.g. Baner Road, near Balewadi High Street"
+              value={form.location}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
+              required
+            />
+            <Textarea
+              label="Issue Description"
+              placeholder="Describe what happened (e.g. engine won't start, flat tyre, brake issue)..."
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              required
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button variant="danger" type="submit" loading={submitting}>Submit Breakdown Report</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

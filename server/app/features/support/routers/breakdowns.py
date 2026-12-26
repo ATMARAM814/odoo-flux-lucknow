@@ -106,7 +106,7 @@ def report_breakdown(
     payload: BreakdownCreate,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_roles("admin", "staff", "instructor", "mechanic")),
+    user: CurrentUser = Depends(require_roles("instructor")),
 ):
     disruption_id = (payload.disruption_id or idempotency_key or f"DSP-{uuid.uuid4().hex[:10].upper()}").strip()
 
