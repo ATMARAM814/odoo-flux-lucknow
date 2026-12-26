@@ -103,18 +103,33 @@ interface AdminUser {
   createdAt: string | null;
 }
 
-const TABS: { key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { key: 'overview', label: 'Trends & Overview', icon: TrendingUp },
-  { key: 'alerts', label: 'Alerts & Issues', icon: Bell },
-  { key: 'staff', label: 'Staff & Users', icon: UserCog },
-  { key: 'reports', label: 'Financial & Ops Reports', icon: BarChart3 },
-  { key: 'settings', label: 'Settings & Audit Log', icon: Settings },
-];
+const TAB_TITLES: Record<TabKey, { title: string; subtitle: string }> = {
+  overview: {
+    title: 'Trends & Overview',
+    subtitle: 'Real-time learner admissions, revenue, utilisation, completion & pass rate trends',
+  },
+  alerts: {
+    title: 'Alerts & Issues',
+    subtitle: 'Maintenance due, unavailable vehicles, expiring docs, pending licences & unresolved breakdowns',
+  },
+  staff: {
+    title: 'Staff & Users',
+    subtitle: 'Create, assign roles, and manage school staff & user accounts in Supabase',
+  },
+  reports: {
+    title: 'Financial & Ops Reports',
+    subtitle: 'Outstanding fees, fuel & maintenance expenses, vehicle utilisation & instructor performance',
+  },
+  settings: {
+    title: 'Settings & Audit Log',
+    subtitle: 'Configure school settings, course fee policies, and review cross-module audit history',
+  },
+};
 
-export function AdminDashboardPage() {
+export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: TabKey }) {
   const { user: currentUser } = useAuth();
   const toast = useToast();
-  const [tab, setTab] = useState<TabKey>('overview');
+  const tab: TabKey = activeTab;
   const [data, setData] = useState<OverviewData | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -240,18 +255,13 @@ export function AdminDashboardPage() {
     URL.revokeObjectURL(url);
   };
 
-  const alertCount = data
-    ? data.alerts.maintenanceDue.length +
-      data.alerts.unavailableVehicles.length +
-      data.alerts.expiringDocs.length +
-      data.alerts.unresolvedBreakdowns.length
-    : 0;
+  const meta = TAB_TITLES[tab];
 
   return (
     <div>
       <PageHeader
-        title="Admin Dashboard"
-        subtitle="Real-time school trends, alerts, staff management, financial & operational reports, and audit oversight"
+        title={meta.title}
+        subtitle={meta.subtitle}
         actions={
           <div className="flex gap-2">
             <Button variant="outline" onClick={load}>
@@ -265,29 +275,6 @@ export function AdminDashboardPage() {
           </div>
         }
       />
-
-      {/* Section tabs */}
-      <div className="mb-5 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 dark:border-navy-800 bg-white dark:bg-navy-900 p-1.5 shadow-sm">
-        {TABS.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              tab === key
-                ? 'bg-teal-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" />
-            {label}
-            {key === 'alerts' && alertCount > 0 && (
-              <span className="ml-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
-                {alertCount}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
 
       {error && <div className="mb-4"><ErrorBanner message={error} onRetry={load} /></div>}
       {loading || !data ? (

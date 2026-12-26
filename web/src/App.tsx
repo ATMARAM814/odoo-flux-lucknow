@@ -80,10 +80,26 @@ export default function App() {
         <Route path="/" element={<Navigate to={defaultRoute} replace />} />
         <Route path="/login" element={<Navigate to={defaultRoute} replace />} />
 
-        {/* Admin Dashboard */}
+        {/* Admin Dashboard Sections */}
         <Route
           path="/admin/dashboard"
-          element={user.role === 'admin' ? <AdminDashboardPage /> : <Navigate to={defaultRoute} replace />}
+          element={user.role === 'admin' ? <AdminDashboardPage activeTab="overview" /> : <Navigate to={defaultRoute} replace />}
+        />
+        <Route
+          path="/admin/alerts"
+          element={user.role === 'admin' ? <AdminDashboardPage activeTab="alerts" /> : <Navigate to={defaultRoute} replace />}
+        />
+        <Route
+          path="/admin/users"
+          element={user.role === 'admin' ? <AdminDashboardPage activeTab="staff" /> : <Navigate to={defaultRoute} replace />}
+        />
+        <Route
+          path="/admin/reports"
+          element={user.role === 'admin' ? <AdminDashboardPage activeTab="reports" /> : <Navigate to={defaultRoute} replace />}
+        />
+        <Route
+          path="/admin/settings"
+          element={user.role === 'admin' ? <AdminDashboardPage activeTab="settings" /> : <Navigate to={defaultRoute} replace />}
         />
 
         {/* Unified Student Portal (14 sections, role-gated) */}

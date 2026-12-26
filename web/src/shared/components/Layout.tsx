@@ -94,9 +94,13 @@ export function Layout({
 
   const mainNavGroups: NavGroup[] = [
     {
-      label: 'Overview',
+      label: 'Admin Dashboard',
       items: [
-        { to: '/admin/dashboard', label: 'Admin Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/admin/dashboard', label: 'Trends & Overview', icon: <TrendingUp className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/admin/alerts', label: 'Alerts & Issues', icon: <Bell className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/admin/users', label: 'Staff & Users', icon: <Users className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/admin/reports', label: 'Financial & Ops Reports', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/admin/settings', label: 'Settings & Audit Log', icon: <Settings className="h-4 w-4" />, roles: ['admin'] },
       ],
     },
     {
@@ -115,7 +119,7 @@ export function Layout({
       items: [
         { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
         { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
-        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['staff', 'parent'] },
         { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'parent'] },
         { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
       ],
@@ -139,8 +143,8 @@ export function Layout({
         { to: '/operations/calendar', label: 'Timetable & Scheduler', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
         { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff'] },
         { to: '/operations/instructor-log', label: 'Lesson Feedback', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
-        { to: '/operations/parent', label: 'Parent Portal', icon: <UserCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
-        { to: '/operations/disruptions', label: 'Disruptions', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+        { to: '/operations/parent', label: 'Parent Portal', icon: <UserCheck className="h-4 w-4" />, roles: ['staff', 'parent'] },
+        { to: '/operations/disruptions', label: 'Disruptions', icon: <AlertTriangle className="h-4 w-4" />, roles: ['staff', 'mechanic'] },
         { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <Search className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
         { to: '/operations/profile', label: 'My Profile', icon: <User className="h-4 w-4" />, roles: ['instructor'] },
       ],
