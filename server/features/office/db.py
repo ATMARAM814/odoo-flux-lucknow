@@ -36,7 +36,10 @@ def create_office_engine(database_url: str) -> Engine:
 
     kwargs: dict = {"connect_args": connect_args, "future": True}
     if not is_sqlite and os.getenv("VERCEL"):
-        kwargs["poolclass"] = NullPool
+        kwargs["pool_size"] = 1
+        kwargs["max_overflow"] = 2
+        kwargs["pool_timeout"] = 15
+        kwargs["pool_recycle"] = 120
     elif not is_sqlite:
         kwargs["pool_pre_ping"] = True
         kwargs["pool_size"] = 2
