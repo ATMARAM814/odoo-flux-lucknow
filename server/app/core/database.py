@@ -6,15 +6,25 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 
-kwargs: dict = {"future": True}
-if settings.database_url.startswith("sqlite"):
-    kwargs["connect_args"] = {"check_same_thread": False}
-elif os.getenv("VERCEL"):
-    kwargs["poolclass"] = NullPool
-else:
-    kwargs["pool_pre_ping"] = True
+db_url = settings.database_url
+is_supabase_pooler = "pooler.supabase.com" in db_url
+if is_supabase_pooler and ":5432/" in db_url:
+    # Always use Supabase Transaction Mode (port 6543) to avoid Session Mode's 15-client EMAXCONNSESSION limit.
+    db_url = db_url.replace(":5432/", ":6543/", 1)
 
-engine = create_engine(settings.database_url, **kwargs)
+kwargs: dict = {"future": True}
+if db_url.startswith("sqlite"):
+    kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    if is_supabase_pooler or ":6543/" in db_url:
+        # PgBouncer transaction pooling requires disabling server-side prepared statements in psycopg3.
+        kwargs["connect_args"] = {"prepare_threshold": None}
+    if os.getenv("VERCEL"):
+        kwargs["poolclass"] = NullPool
+    else:
+        kwargs["pool_pre_ping"] = True
+
+engine = create_engine(db_url, **kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 

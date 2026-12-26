@@ -22,7 +22,18 @@ _SessionLocal: Optional[sessionmaker[Session]] = None
 
 def create_office_engine(database_url: str) -> Engine:
     is_sqlite = database_url.startswith("sqlite")
-    connect_args = {"check_same_thread": False} if is_sqlite else {}
+    is_supabase_pooler = "pooler.supabase.com" in database_url
+    if is_supabase_pooler and ":5432/" in database_url:
+        # Always use Supabase Transaction Mode (port 6543) to avoid Session Mode's 15-client EMAXCONNSESSION limit.
+        database_url = database_url.replace(":5432/", ":6543/", 1)
+
+    if is_sqlite:
+        connect_args: dict = {"check_same_thread": False}
+    elif is_supabase_pooler or ":6543/" in database_url:
+        connect_args = {"prepare_threshold": None}
+    else:
+        connect_args = {}
+
     kwargs: dict = {"connect_args": connect_args, "future": True}
     if not is_sqlite and os.getenv("VERCEL"):
         kwargs["poolclass"] = NullPool
