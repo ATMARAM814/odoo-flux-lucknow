@@ -215,7 +215,7 @@ def seed_office_data(db: Session) -> dict[str, int]:
             counts["learners"] += 1
     db.flush()
 
-    # 4. Parent link for L01 -> P01
+    # 4. Parent link for L01 -> P01 (standalone switcher) and U-P01 (unified JWT login)
     if not db.get(ParentLink, "PL01"):
         db.add(ParentLink(
             id="PL01",
@@ -223,6 +223,16 @@ def seed_office_data(db: Session) -> dict[str, int]:
             learner_id="L01",
             parent_name="Rajesh Sharma",
             parent_phone="9822011000",
+            relationship_label="Father",
+            verified=True,
+        ))
+    if not db.get(ParentLink, "PL02"):
+        db.add(ParentLink(
+            id="PL02",
+            parent_user_id="U-P01",
+            learner_id="L01",
+            parent_name="Suresh Sharma",
+            parent_phone="+91-9822000021",
             relationship_label="Father",
             verified=True,
         ))
