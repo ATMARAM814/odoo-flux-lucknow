@@ -80,9 +80,6 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
       <div className="fg-card">
         <div className="fg-card-head">
           <h2>Course Enrollments</h2>
-          <button className="fg-btn fg-btn-primary" onClick={() => setShowCreate(true)}>
-            <Plus size={15} /> New Enrollment
-          </button>
         </div>
 
         {loading ? (

@@ -160,7 +160,11 @@ export default function App() {
           />
           <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
 
-          {/* Office — Staff & Instructor Payroll is Admin-only; learner billing stays with Office Staff */}
+          {/* Office — Owner Dashboard & Payroll are Admin-only; learner billing stays with Office Staff */}
+          <Route
+            path="/office/reports"
+            element={user.role === 'admin' ? <OfficeApp embedded /> : <Navigate to={defaultRoute} replace />}
+          />
           <Route
             path="/office/payroll"
             element={user.role === 'admin' ? <OfficeApp embedded /> : <Navigate to={defaultRoute} replace />}
