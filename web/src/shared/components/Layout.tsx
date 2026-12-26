@@ -94,7 +94,7 @@ export function Layout({
 
   const mainNavGroups: NavGroup[] = [
     {
-      label: 'Fleet & Support (Shantanu)',
+      label: 'Fleet & Support',
       items: [
         { to: '/support/fleet', label: 'Fleet & Vehicles', icon: <Car className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
         { to: '/support/documents', label: 'Vehicle Documents', icon: <FileText className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
@@ -115,7 +115,7 @@ export function Layout({
       ],
     },
     {
-      label: 'Office & Billing (Atharv)',
+      label: 'Office & Billing',
       items: [
         { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin', 'staff'] },
         { to: '/office/enquiries', label: 'Enquiries & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['admin', 'staff'] },
@@ -127,7 +127,7 @@ export function Layout({
       ],
     },
     {
-      label: 'Operations (Rutraj)',
+      label: 'Operations',
       items: [
         { to: '/operations/my-dashboard', label: 'My Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['instructor'] },
         { to: '/operations/calendar', label: 'Timetable & Scheduler', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },

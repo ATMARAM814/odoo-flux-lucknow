@@ -88,7 +88,7 @@ export function StudentCoursePage() {
                 </div>
               </div>
 
-              {/* Authoritative Lesson Counters from Rutraj */}
+              {/* Authoritative Lesson Counters from Operations */}
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {[
                   ['Included Lessons', enr.includedLessons > 0 ? included : 'Pay/use'],

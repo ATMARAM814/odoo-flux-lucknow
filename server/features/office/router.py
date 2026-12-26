@@ -141,7 +141,7 @@ def _resolve_date_range(period: str, from_date: Optional[date], to_date: Optiona
 def office_status() -> dict[str, Any]:
     return {
         "module": "office",
-        "owner": "Atharv",
+        "owner": "office",
         "status": "active",
         "branch": "feat/office-v2",
     }

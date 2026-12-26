@@ -472,7 +472,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
         {false && tab === "lessons" && (
           <div>
             <div style={{ fontSize: 12, color: "var(--fg-muted)", marginBottom: 10 }}>
-              Read live from Rutraj's Operations API (source: <strong>{data?.peerSource}</strong>). Office never duplicates booking/remaining-lesson counters.
+              Read live from Operations API (source: <strong>{data?.peerSource}</strong>). Office never duplicates booking/remaining-lesson counters.
             </div>
             <div className="fg-table-wrap">
               <table className="fg-table">
@@ -510,7 +510,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
         {false && tab === "learning" && (
           <div>
             <div style={{ fontSize: 12, color: "var(--fg-muted)", marginBottom: 12 }}>
-              Read live from Shantanu's Learning/Support API (source: <strong>{data?.peerSource}</strong>).
+              Read live from Learning/Support API (source: <strong>{data?.peerSource}</strong>).
             </div>
             {!learningSummary ? (
               <div className="fg-empty">No learning summary available.</div>

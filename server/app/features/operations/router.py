@@ -48,7 +48,7 @@ router = APIRouter(prefix="/operations", tags=["Operations"])
 def get_operations_meta():
     return {
         "domain": "operations",
-        "owner": "Rutraj",
+        "owner": "operations",
         "demoDate": demo_day_date_str(0),
         "operatingHours": {"start": "06:00", "end": "20:00", "timezone": "Asia/Kolkata"},
         "durationsMin": {"scooter": 30, "car": 45, "refresher": 60},

@@ -28,4 +28,4 @@ router.include_router(alerts_router)
 
 @router.get("/status")
 def support_status():
-    return {"module": "support", "owner": "Shantanu", "status": "active"}
+    return {"module": "support", "owner": "support", "status": "active"}

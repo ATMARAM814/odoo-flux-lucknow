@@ -219,7 +219,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
               onChange={(e) => handleSwitchUser(e.target.value)}
             >
               {demoUsers.length === 0 ? (
-                <option value="U_ADMIN">Atharv (Owner / Admin)</option>
+                <option value="U_ADMIN">Owner / Admin</option>
               ) : (
                 demoUsers.map((u) => (
                   <option key={u.userId} value={u.userId}>

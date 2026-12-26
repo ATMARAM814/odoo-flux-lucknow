@@ -51,7 +51,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="FirstGear Driving School Management System API",
     version="1.0.0",
-    description="Unified ERP API integrating Office (Atharv), Operations (Rutraj), and Support/Foundation (Shantanu).",
+    description="Unified ERP API for FirstGear Driving School (Office, Operations, and Support modules).",
     lifespan=lifespan,
 )
 

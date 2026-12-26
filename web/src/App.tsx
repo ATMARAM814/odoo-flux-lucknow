@@ -86,7 +86,7 @@ export default function App() {
         <Route path="/student/support" element={<StudentSupportPage />} />
         <Route path="/student/settings" element={<StudentSettingsPage />} />
 
-        {/* Support & Fleet (Shantanu) */}
+        {/* Support & Fleet */}
         <Route path="/support/fleet" element={<FleetPage />} />
         <Route path="/support/documents" element={<DocumentsPage />} />
         <Route path="/support/maintenance" element={<MaintenancePage />} />
@@ -99,13 +99,13 @@ export default function App() {
         <Route path="/support/readiness" element={<ReadinessPage />} />
         <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
 
-        {/* Office (Atharv) — block learners from office/admin views */}
+        {/* Office — block learners from office/admin views */}
         <Route
           path="/office/*"
           element={user.role === 'learner' ? <Navigate to="/student/dashboard" replace /> : <OfficeApp embedded />}
         />
 
-        {/* Operations (Rutraj) */}
+        {/* Operations */}
         <Route path="/operations/*" element={<OperationsRouter />} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>
