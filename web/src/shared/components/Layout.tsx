@@ -216,9 +216,19 @@ export function Layout({
           </div>
         </div>
         {renderNav()}
-        <div className="border-t border-navy-800 p-3 text-xs text-navy-300">
-          <p className="font-medium text-white truncate">{user?.name}</p>
-          <p>{user ? ROLE_LABELS[user.role] : ''}</p>
+        <div className="border-t border-navy-800 p-3 flex items-center justify-between gap-2 text-xs text-navy-300">
+          <div className="min-w-0">
+            <p className="font-medium text-white truncate">{user?.name}</p>
+            <p>{user ? ROLE_LABELS[user.role] : ''}</p>
+          </div>
+          <button
+            onClick={logout}
+            title="Sign out"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-navy-700 bg-navy-800/60 px-2.5 py-1.5 text-xs font-medium text-navy-100 hover:bg-rose-600 hover:border-rose-600 hover:text-white transition"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign out
+          </button>
         </div>
       </aside>
 
@@ -237,6 +247,20 @@ export function Layout({
               </button>
             </div>
             {renderNav()}
+            <div className="border-t border-navy-800 p-3 flex items-center justify-between gap-2 text-xs text-navy-300">
+              <div className="min-w-0">
+                <p className="font-medium text-white truncate">{user?.name}</p>
+                <p>{user ? ROLE_LABELS[user.role] : ''}</p>
+              </div>
+              <button
+                onClick={logout}
+                title="Sign out"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-navy-700 bg-navy-800/60 px-2.5 py-1.5 text-xs font-medium text-navy-100 hover:bg-rose-600 hover:border-rose-600 hover:text-white transition"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
+            </div>
           </aside>
         </div>
       )}
@@ -276,13 +300,6 @@ export function Layout({
               title="Toggle light/dark mode"
             >
               {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-            </button>
-            <button
-              onClick={logout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-navy-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-navy-800"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign out
             </button>
           </div>
         </header>
