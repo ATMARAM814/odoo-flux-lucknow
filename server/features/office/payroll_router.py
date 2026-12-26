@@ -359,7 +359,7 @@ def get_payroll_summary(
     to_date: Optional[date] = Query(default=None, alias="to"),
     q: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    _user: UserContext = Depends(require_roles({"admin"})),
+    _user: UserContext = Depends(require_roles({"admin", "staff"})),
     peer: PeerAdapter = Depends(get_peer_adapter),
 ):
     start, end = _resolve_range(period, from_date, to_date)
@@ -578,7 +578,7 @@ def update_instructor_hourly_rate(
     instructor_id: str,
     payload: UpdateRateRequest,
     db: Session = Depends(get_db),
-    user: UserContext = Depends(require_roles({"admin"})),
+    user: UserContext = Depends(require_roles({"admin", "staff"})),
     peer: PeerAdapter = Depends(get_peer_adapter),
 ):
     if payload.new_rate_paise <= 0 or payload.new_rate_paise > 10_000_000:
@@ -641,7 +641,7 @@ def create_instructor_payout(
     payload: CreatePayoutRequest,
     idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
-    user: UserContext = Depends(require_roles({"admin"})),
+    user: UserContext = Depends(require_roles({"admin", "staff"})),
     peer: PeerAdapter = Depends(get_peer_adapter),
 ):
     if payload.amount_paise <= 0:
@@ -754,7 +754,7 @@ def update_payout_status(
     payment_id: str,
     payload: UpdatePayoutStatusRequest,
     db: Session = Depends(get_db),
-    user: UserContext = Depends(require_roles({"admin"})),
+    user: UserContext = Depends(require_roles({"admin", "staff"})),
 ):
     payment = db.get(InstructorPayment, payment_id)
     if not payment:
@@ -882,7 +882,7 @@ def create_payroll_razorpay_order(
     payload: PayrollRazorpayOrderRequest,
     idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
-    user: UserContext = Depends(require_roles({"admin"})),
+    user: UserContext = Depends(require_roles({"admin", "staff"})),
     peer: PeerAdapter = Depends(get_peer_adapter),
 ):
     """Create a real Razorpay Test Mode order for an instructor payout demo checkout."""
@@ -989,7 +989,7 @@ def create_payroll_razorpay_order(
 def verify_payroll_razorpay_payment(
     payload: PayrollRazorpayVerifyRequest,
     db: Session = Depends(get_db),
-    user: UserContext = Depends(require_roles({"admin"})),
+    user: UserContext = Depends(require_roles({"admin", "staff"})),
 ):
     """Verify Razorpay signature and live capture status for an instructor payout."""
     from .razorpay_router import _get_razorpay_client

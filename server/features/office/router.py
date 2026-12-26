@@ -205,7 +205,7 @@ def read_settings(
 def update_settings(
     payload: OfficeSettingsUpdate,
     db: Session = Depends(get_db),
-    _: UserContext = Depends(require_roles({"admin"})),
+    _: UserContext = Depends(require_roles({"admin", "staff"})),
 ):
     row = get_or_create_settings(db)
     for k, v in payload.model_dump(exclude_unset=True).items():
@@ -823,7 +823,7 @@ def list_courses(
 def create_course(
     payload: CourseCreate,
     db: Session = Depends(get_db),
-    _: UserContext = Depends(require_roles({"admin"})),
+    _: UserContext = Depends(require_roles({"admin", "staff"})),
 ):
     code = payload.code.strip().upper()
     if db.execute(select(Course).where(Course.code == code)).scalar_one_or_none():
@@ -902,8 +902,12 @@ def get_enrollment(
 def create_enrollment(
     payload: EnrollmentCreate,
     db: Session = Depends(get_db),
-    _: UserContext = Depends(require_roles({"admin", "staff"})),
+    user: UserContext = Depends(require_roles({"admin", "staff", "learner"})),
 ):
+    if user.role == "learner" and payload.learner_id != user.learner_id:
+        raise OfficeError(403, "FORBIDDEN", "Students can only enroll their own learner profile.")
+
+    discount_paise = 0 if user.role == "learner" else payload.discount_paise
     enr = create_enrollment_with_snapshot(
         db,
         learner_id=payload.learner_id,
@@ -912,8 +916,8 @@ def create_enrollment(
         enrolled_on=payload.enrolled_on or get_settings().demo_date,
         source_enquiry_id=payload.source_enquiry_id,
         existing_licence_confirmed=payload.existing_licence_confirmed,
-        create_invoice=payload.create_invoice,
-        discount_paise=payload.discount_paise,
+        create_invoice=True if user.role == "learner" else payload.create_invoice,
+        discount_paise=discount_paise,
         govt_fee_paise=payload.govt_fee_paise,
         notes=payload.notes,
     )
@@ -1570,7 +1574,7 @@ def get_payroll(
     period: str = Query(default="month"),
     from_date: Optional[date] = Query(default=None, alias="from"),
     to_date: Optional[date] = Query(default=None, alias="to"),
-    _: UserContext = Depends(require_roles({"admin"})),
+    _: UserContext = Depends(require_roles({"admin", "staff"})),
     peer: PeerAdapter = Depends(get_peer_adapter),
 ):
     start, end = _resolve_date_range(period, from_date, to_date)

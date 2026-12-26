@@ -242,7 +242,40 @@ class OfficeAdapter:
     def __init__(self) -> None:
         self.settings = get_settings()
 
+    def _use_integrated_office_db(self) -> bool:
+        return not str(self.settings.database_url or "").startswith("sqlite")
+
     def get_learner(self, learner_id: str) -> dict[str, Any]:
+        if self._use_integrated_office_db():
+            try:
+                from features.office.db import get_session_factory as get_office_session_factory
+                from features.office.models import Learner as OfficeLearner, ParentLink
+
+                with get_office_session_factory()() as db:
+                    row = db.get(OfficeLearner, learner_id)
+                    if row:
+                        links = [
+                            p.parent_user_id
+                            for p in db.query(ParentLink).filter(ParentLink.learner_id == learner_id, ParentLink.verified.is_(True)).all()
+                        ]
+                        return {
+                            "id": row.id,
+                            "name": row.name,
+                            "phone": row.phone,
+                            "email": row.email,
+                            "pickup": row.pickup_location or row.address or "",
+                            "pickupRequired": bool(row.pickup_location),
+                            "preference": {
+                                "preferredGender": "female" if row.instructor_preference == "woman" else None,
+                                "preferredTime": row.preferred_time or "07:00",
+                            },
+                            "documentStatus": row.document_status,
+                            "hasLL": bool(row.has_ll),
+                            "hasDL": bool(row.has_dl),
+                            "linkedParentUserIds": links,
+                        }
+            except Exception:
+                pass
         if self.settings.mock_peers:
             learner = MOCK_LEARNERS.get(learner_id)
             if not learner:
@@ -252,12 +285,60 @@ class OfficeAdapter:
         return self._http_get(url)
 
     def list_learners(self) -> list[dict[str, Any]]:
+        if self._use_integrated_office_db():
+            try:
+                from features.office.db import get_session_factory as get_office_session_factory
+                from features.office.models import Learner as OfficeLearner
+
+                with get_office_session_factory()() as db:
+                    rows = db.query(OfficeLearner).order_by(OfficeLearner.id.asc()).all()
+                    if rows:
+                        return [
+                            {
+                                "id": r.id,
+                                "name": r.name,
+                                "phone": r.phone,
+                                "email": r.email,
+                                "pickup": r.pickup_location or r.address or "",
+                                "pickupRequired": bool(r.pickup_location),
+                                "documentStatus": r.document_status,
+                                "hasLL": bool(r.has_ll),
+                                "hasDL": bool(r.has_dl),
+                            }
+                            for r in rows
+                        ]
+            except Exception:
+                pass
         if self.settings.mock_peers:
             return [dict(v) for v in MOCK_LEARNERS.values()]
         url = f"{self.settings.office_api_base_url}/learners"
         return self._http_get(url)
 
     def get_enrollment(self, enrollment_id: str) -> dict[str, Any]:
+        if self._use_integrated_office_db():
+            try:
+                from features.office.db import get_session_factory as get_office_session_factory
+                from features.office.models import Enrollment as OfficeEnrollment
+
+                with get_office_session_factory()() as db:
+                    e = db.get(OfficeEnrollment, enrollment_id)
+                    if e:
+                        return {
+                            "id": e.id,
+                            "learnerId": e.learner_id,
+                            "courseCode": e.course_code,
+                            "courseName": e.course_name_snapshot,
+                            "vehicleType": e.vehicle_type,
+                            "includedLessons": int(e.included_lessons or 0),
+                            "durationMin": int(e.duration_min or 45),
+                            "simulatorCount": int(e.simulator_count or 0),
+                            "extraPricePaise": int(e.extra_price_paise or 45000),
+                            "refresherPricePaise": 70000,
+                            "packagePricePaise": int(e.price_paise_snapshot or 0),
+                            "status": e.status,
+                        }
+            except Exception:
+                pass
         if self.settings.mock_peers:
             enr = MOCK_ENROLLMENTS.get(enrollment_id)
             if not enr:
@@ -267,6 +348,32 @@ class OfficeAdapter:
         return self._http_get(url)
 
     def list_enrollments_for_learner(self, learner_id: str) -> list[dict[str, Any]]:
+        if self._use_integrated_office_db():
+            try:
+                from features.office.db import get_session_factory as get_office_session_factory
+                from features.office.models import Enrollment as OfficeEnrollment
+
+                with get_office_session_factory()() as db:
+                    rows = db.query(OfficeEnrollment).filter(OfficeEnrollment.learner_id == learner_id).all()
+                    return [
+                        {
+                            "id": e.id,
+                            "learnerId": e.learner_id,
+                            "courseCode": e.course_code,
+                            "courseName": e.course_name_snapshot,
+                            "vehicleType": e.vehicle_type,
+                            "includedLessons": int(e.included_lessons or 0),
+                            "durationMin": int(e.duration_min or 45),
+                            "simulatorCount": int(e.simulator_count or 0),
+                            "extraPricePaise": int(e.extra_price_paise or 45000),
+                            "refresherPricePaise": 70000,
+                            "packagePricePaise": int(e.price_paise_snapshot or 0),
+                            "status": e.status,
+                        }
+                        for e in rows
+                    ]
+            except Exception:
+                pass
         if self.settings.mock_peers:
             return [dict(e) for e in MOCK_ENROLLMENTS.values() if e["learnerId"] == learner_id]
         url = f"{self.settings.office_api_base_url}/enrollments?learnerId={learner_id}"
