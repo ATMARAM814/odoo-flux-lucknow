@@ -118,8 +118,8 @@ export default function App() {
           <Route path="/student/history" element={<StudentHistoryPage />} />
           <Route path="/student/progress" element={<StudentProgressPage />} />
           <Route path="/student/mock-tests" element={<MockTestPage />} />
-          <Route path="/student/licence" element={<StudentLicencePage />} />
-          <Route path="/student/rto-tests" element={<RtoTestsPage />} />
+          <Route path="/student/licence" element={<LicencesPage />} />
+          <Route path="/student/rto-tests" element={<Navigate to="/student/licence" replace />} />
           <Route path="/student/documents" element={<StudentDocumentsPage />} />
           <Route path="/student/payments" element={<StudentPaymentsPage />} />
           <Route path="/student/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
@@ -137,10 +137,7 @@ export default function App() {
           <Route path="/support/breakdowns" element={<BreakdownsPage />} />
           <Route path="/support/fines" element={<FinesPage />} />
           <Route path="/support/licences" element={<LicencesPage />} />
-          <Route
-            path="/support/rto-tests"
-            element={user.role === 'parent' ? <Navigate to="/operations/parent" replace /> : <RtoTestsPage />}
-          />
+          <Route path="/support/rto-tests" element={<Navigate to="/support/licences" replace />} />
           <Route
             path="/support/mock-test"
             element={

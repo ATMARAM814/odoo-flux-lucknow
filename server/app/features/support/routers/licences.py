@@ -162,6 +162,7 @@ class LicenceCaseCreate(CamelModel):
     ll_recorded_expiry_date: date | None = None
     ll_test_date: date | None = None
     rto_reference: str | None = None
+    next_test_date: date | None = None
     permanent_licence_number: str | None = None
     permanent_issue_date: date | None = None
     notes: str | None = None
@@ -175,6 +176,7 @@ class LicenceCaseUpdate(CamelModel):
     ll_recorded_expiry_date: date | None = None
     ll_test_date: date | None = None
     rto_reference: str | None = None
+    next_test_date: date | None = None
     permanent_licence_number: str | None = None
     permanent_issue_date: date | None = None
     notes: str | None = None
@@ -301,6 +303,74 @@ def _derive_ll_pdl_statuses(c: LicenceCase | None) -> tuple[str, str, bool]:
     return "Not Started", "Not Started", False
 
 
+def _build_timeline(c: LicenceCase | None, eligible_date: date | None, effective_expiry: date | None, eligibility_state: str) -> list[dict]:
+    stage = c.stage if c else "documents_pending"
+    has_ll_app = bool(c and (c.ll_issue_date or c.ll_number or stage not in ("documents_pending", "documents_collected")))
+    has_ll_issued = bool(c and (c.ll_issue_date or stage in ("ll_issued", "waiting_period", "eligible_for_test", "driving_test_scheduled", "driving_test_failed", "driving_test_passed", "permanent_licence_issued")))
+    has_pdl_app = bool(c and stage in ("driving_test_scheduled", "driving_test_failed", "driving_test_passed", "permanent_licence_issued"))
+    completed = bool(c and ((c.permanent_licence_number and c.permanent_issue_date) or stage == "permanent_licence_issued"))
+
+    rto_status = "No updates recorded"
+    rto_state = "pending"
+    if completed or stage == "driving_test_passed":
+        rto_status = "Passed"
+        rto_state = "done"
+    elif stage == "driving_test_failed":
+        rto_status = "Retest Needed"
+        rto_state = "warning"
+    elif stage == "driving_test_scheduled" or (c and c.next_test_date):
+        rto_status = "Test Scheduled"
+        rto_state = "active"
+    elif c and c.rto_reference:
+        rto_status = "Reference Recorded"
+        rto_state = "active"
+
+    return [
+        {
+            "step": 1,
+            "label": "LL Application",
+            "status": "Submitted" if has_ll_app else "Not Started",
+            "state": "done" if has_ll_app else "pending",
+            "detail": f"Test date: {c.ll_test_date.isoformat()}" if (c and c.ll_test_date) else ("Submitted on gov portal" if has_ll_app else "Apply via official gov portal"),
+        },
+        {
+            "step": 2,
+            "label": "LL Issuance",
+            "status": "Expired" if (has_ll_issued and eligibility_state == "expired" and not completed) else ("Issued" if has_ll_issued else "Pending"),
+            "state": "danger" if (has_ll_issued and eligibility_state == "expired" and not completed) else ("done" if has_ll_issued else "pending"),
+            "detail": f"LL {c.ll_number or '—'} · Issued {c.ll_issue_date.isoformat() if (c and c.ll_issue_date) else '—'} · Exp {effective_expiry.isoformat() if effective_expiry else '—'}" if has_ll_issued else "Awaiting LL issuance",
+        },
+        {
+            "step": 3,
+            "label": "PDL Eligibility",
+            "status": "Eligible" if (eligible_date and eligibility_state in ("eligible", "expiring_soon")) else ("Expired LL" if eligibility_state == "expired" else ("Waiting Period" if eligible_date else "Pending LL")),
+            "state": "done" if (eligible_date and eligibility_state in ("eligible", "expiring_soon")) else ("danger" if eligibility_state == "expired" else ("active" if eligible_date else "pending")),
+            "detail": f"Earliest date: {eligible_date.isoformat()} (+30 days)" if eligible_date else "Calculated automatically after LL issue date",
+        },
+        {
+            "step": 4,
+            "label": "PDL Application",
+            "status": "Submitted" if has_pdl_app else "Not Started",
+            "state": "done" if has_pdl_app else ("warning" if (eligible_date and eligibility_state in ("eligible", "expiring_soon") and not completed) else "pending"),
+            "detail": "Submitted on gov portal" if has_pdl_app else ("Eligible — remind learner to apply" if (eligible_date and eligibility_state in ("eligible", "expiring_soon") and not completed) else "Apply after 30-day waiting period"),
+        },
+        {
+            "step": 5,
+            "label": "RTO Progress",
+            "status": rto_status,
+            "state": rto_state,
+            "detail": f"Ref: {(c.rto_reference if c else None) or '—'}" + (f" · Date: {c.next_test_date.isoformat()}" if (c and c.next_test_date) else ""),
+        },
+        {
+            "step": 6,
+            "label": "DL Issuance",
+            "status": "Completed" if completed else "Pending",
+            "state": "done" if completed else "pending",
+            "detail": f"DL {c.permanent_licence_number or '—'} · Issued {c.permanent_issue_date.isoformat() if (c and c.permanent_issue_date) else '—'}" if completed else "Journey completes once DL details are saved",
+        },
+    ]
+
+
 def _serialize_overview_row(learner: dict, c: LicenceCase | None) -> dict:
     eligible_date, effective_expiry, eligibility_state = (
         compute_ll_dates(c.ll_issue_date, c.ll_recorded_expiry_date) if c else (None, None, "no_ll")
@@ -309,29 +379,53 @@ def _serialize_overview_row(learner: dict, c: LicenceCase | None) -> dict:
     today = datetime.now(IST).date()
     days_waiting = max(0, (eligible_date - today).days) if eligible_date else None
     days_expiry = (effective_expiry - today).days if effective_expiry else None
+    stage = c.stage if c else "documents_pending"
+    has_pdl_applied = stage in ("driving_test_scheduled", "driving_test_failed", "driving_test_passed", "permanent_licence_issued")
+    eligible_not_applied = (
+        eligibility_state in ("eligible", "expiring_soon")
+        and not has_pdl_applied
+        and not is_completed
+    )
+    has_rto_update = bool(
+        c and (c.rto_reference or c.next_test_date or stage in ("driving_test_scheduled", "driving_test_failed", "driving_test_passed"))
+    )
+    rto_label = (
+        "Passed" if (is_completed or stage == "driving_test_passed")
+        else "Retest Needed" if stage == "driving_test_failed"
+        else "Test Scheduled" if (stage == "driving_test_scheduled" or (c and c.next_test_date))
+        else "Ref Recorded" if (c and c.rto_reference)
+        else "—"
+    )
     return {
         "learnerId": learner["id"],
         "learnerName": learner.get("name") or learner["id"],
         "phone": learner.get("phone"),
         "email": learner.get("email"),
         "caseId": c.id if c else None,
-        "stage": c.stage if c else "documents_pending",
+        "stage": stage,
         "llStatus": ll_status,
         "pdlStatus": pdl_status,
+        "pdlApplied": has_pdl_applied,
+        "eligibleNotApplied": eligible_not_applied,
+        "hasRtoUpdate": has_rto_update,
+        "rtoLabel": rto_label,
         "isCompleted": is_completed,
         "isExistingLlHolder": bool(c.is_existing_ll_holder) if c else False,
         "llNumber": c.ll_number if c else None,
         "llIssueDate": c.ll_issue_date.isoformat() if (c and c.ll_issue_date) else None,
         "llRecordedExpiryDate": c.ll_recorded_expiry_date.isoformat() if (c and c.ll_recorded_expiry_date) else None,
+        "llTestDate": c.ll_test_date.isoformat() if (c and c.ll_test_date) else None,
         "pdlEligibilityDate": eligible_date.isoformat() if eligible_date else None,
         "effectiveExpiryDate": effective_expiry.isoformat() if effective_expiry else None,
         "daysRemainingWaiting": days_waiting,
         "daysRemainingExpiry": days_expiry,
         "eligibilityState": eligibility_state,
         "rtoReference": c.rto_reference if c else None,
+        "nextTestDate": c.next_test_date.isoformat() if (c and c.next_test_date) else None,
         "permanentLicenceNumber": c.permanent_licence_number if c else None,
         "permanentIssueDate": c.permanent_issue_date.isoformat() if (c and c.permanent_issue_date) else None,
         "notes": c.notes if c else None,
+        "timeline": _build_timeline(c, eligible_date, effective_expiry, eligibility_state),
     }
 
 
@@ -340,7 +434,7 @@ def licences_overview(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
-    """Unified LL & PDL tracking dashboard backed by ALL real learners in office_learners."""
+    """Unified LL + PDL + RTO tracking dashboard backed by ALL real learners in office_learners."""
     rows = db.execute(
         text("SELECT id, name, phone, email FROM office_learners ORDER BY id")
     ).mappings().all()
@@ -354,8 +448,12 @@ def licences_overview(
     items = [_serialize_overview_row(l, case_by_learner.get(l["id"])) for l in learners_list]
     summary = {
         "totalLearners": len(items),
+        "llPending": sum(1 for x in items if not x["llIssueDate"] and not x["isCompleted"]),
         "llIssued": sum(1 for x in items if x["llIssueDate"]),
         "eligibleForPdl": sum(1 for x in items if x["eligibilityState"] in ("eligible", "expiring_soon") and not x["isCompleted"]),
+        "eligibleNotAppliedPdl": sum(1 for x in items if x["eligibleNotApplied"]),
+        "pdlPending": sum(1 for x in items if x["llIssueDate"] and not x["isCompleted"]),
+        "rtoUpdates": sum(1 for x in items if x["hasRtoUpdate"] and not x["isCompleted"]),
         "expiringOrExpired": sum(1 for x in items if x["eligibilityState"] in ("expiring_soon", "expired") and not x["isCompleted"]),
         "completed": sum(1 for x in items if x["isCompleted"]),
     }
