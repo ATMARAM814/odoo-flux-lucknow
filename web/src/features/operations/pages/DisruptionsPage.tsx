@@ -30,6 +30,10 @@ export const DisruptionsPage: React.FC = () => {
       setVehicles(veh)
       setInstructors(ins)
       setEvents(ev)
+      const availVeh = veh.filter((v) => v.status !== 'breakdown' && v.status !== 'under_maintenance' && v.status !== 'inactive')
+      if (disruptionType === 'vehicle_breakdown' && !availVeh.some((v) => v.id === targetId)) {
+        setTargetId(availVeh[0]?.id || '')
+      }
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -61,6 +65,13 @@ export const DisruptionsPage: React.FC = () => {
 
   if (loading) return <Spinner label="Loading disruption center..." />
 
+  const availableForBreakdown = vehicles.filter(
+    (v) => v.status !== 'breakdown' && v.status !== 'under_maintenance' && v.status !== 'inactive',
+  )
+  const activeInstructors = instructors.filter(
+    (i) => i.status === 'active' && (i.activeLeaves || []).length === 0,
+  )
+
   return (
     <div className="space-y-5">
       <div>
@@ -82,7 +93,11 @@ export const DisruptionsPage: React.FC = () => {
               onChange={(e) => {
                 const t = e.target.value as 'vehicle_breakdown' | 'instructor_sick'
                 setDisruptionType(t)
-                setTargetId(t === 'vehicle_breakdown' ? 'V07' : 'I02')
+                setTargetId(
+                  t === 'vehicle_breakdown'
+                    ? (availableForBreakdown[0]?.id || '')
+                    : (activeInstructors[0]?.id || ''),
+                )
               }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
             >
@@ -98,8 +113,8 @@ export const DisruptionsPage: React.FC = () => {
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
             >
               {disruptionType === 'vehicle_breakdown'
-                ? vehicles.map((v) => <option key={v.id} value={v.id}>{v.id} — {v.label}</option>)
-                : instructors.map((i) => <option key={i.id} value={i.id}>{i.id} — {i.name}</option>)}
+                ? availableForBreakdown.map((v) => <option key={v.id} value={v.id}>{v.id} — {v.label}</option>)
+                : activeInstructors.map((i) => <option key={i.id} value={i.id}>{i.id} — {i.name}</option>)}
             </select>
           </div>
           <div>

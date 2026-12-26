@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Car, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../auth';
+import { ApiError } from '../api';
+import { normalizeEmail, validateEmail, validateIndianPhone } from '../validation';
 import { Button, Card, ErrorBanner, Input } from './ui';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function LoginPage() {
   const { login, register } = useAuth();
@@ -12,7 +12,8 @@ export function LoginPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [emailTouched, setEmailTouched] = useState(false);
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'learner' | 'parent'>('learner');
   const [agreedTerms, setAgreedTerms] = useState(false);
@@ -21,28 +22,32 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const trimmedEmail = email.trim().toLowerCase();
-  const isEmailValid = EMAIL_REGEX.test(trimmedEmail);
-  const inlineEmailError =
-    emailTouched && trimmedEmail.length > 0 && !isEmailValid
-      ? 'Please enter a valid email address (e.g., name@example.com).'
-      : '';
+  const handleEmailChange = (value: string) => {
+    setEmail(value);
+    if (emailError && !validateEmail(value)) {
+      setEmailError('');
+    }
+  };
+
+  const handlePasswordChange = (value: string) => {
+    setPassword(value);
+    if (passwordError && value) {
+      setPasswordError('');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
-    setEmailTouched(true);
 
-    if (!trimmedEmail) {
-      setError('Please enter your email address.');
-      return;
-    }
-    if (!isEmailValid) {
-      setError('Please enter a valid email address (e.g., name@example.com).');
-      return;
-    }
-    if (!password) {
-      setError('Please enter your password.');
+    const trimmedEmail = normalizeEmail(email);
+    const eErr = validateEmail(email, true);
+    const pErr = !password ? 'Password is required.' : '';
+    setEmailError(eErr);
+    setPasswordError(pErr);
+
+    if (eErr || pErr) {
       return;
     }
 
@@ -51,14 +56,13 @@ export function LoginPage() {
         setError('Please enter your full name (at least 2 characters).');
         return;
       }
-      const digits = phone.replace(/\D/g, '');
-      const normalizedDigits = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-      if (normalizedDigits.length !== 10 || !/^[6-9]\d{9}$/.test(normalizedDigits)) {
-        setError('Please enter a valid 10-digit Indian mobile number.');
+      const phoneErr = validateIndianPhone(phone);
+      if (phoneErr) {
+        setError(phoneErr);
         return;
       }
       if (password.length < 6) {
-        setError('Password must be at least 6 characters.');
+        setPasswordError('Password must be at least 6 characters.');
         return;
       }
       if (password !== confirmPassword) {
@@ -86,7 +90,21 @@ export function LoginPage() {
       }
       navigate('/', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : mode === 'login' ? 'Login failed' : 'Account creation failed');
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          setError('Incorrect email or password.');
+        } else if (err.status === 408) {
+          setError('Connection error. Please try again.');
+        } else if (err.status >= 500) {
+          setError('Unable to sign in. Please try again.');
+        } else {
+          setError(err.message);
+        }
+      } else if (err instanceof TypeError) {
+        setError('Connection error. Please try again.');
+      } else {
+        setError(mode === 'login' ? 'Unable to sign in. Please try again.' : 'Account creation failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -95,7 +113,8 @@ export function LoginPage() {
   const switchMode = (next: 'login' | 'register') => {
     setMode(next);
     setError('');
-    setEmailTouched(false);
+    setEmailError('');
+    setPasswordError('');
   };
 
   return (
@@ -195,24 +214,35 @@ export function LoginPage() {
                 type="email"
                 placeholder="name@firstgear.in"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => setEmailTouched(true)}
+                onChange={(e) => handleEmailChange(e.target.value)}
+                onBlur={() => setEmailError(validateEmail(email, email.length > 0))}
+                className={emailError ? '!border-rose-500 !ring-1 !ring-rose-500 focus:!border-rose-500 focus:!ring-rose-500' : ''}
+                aria-invalid={Boolean(emailError)}
                 required
               />
-              {inlineEmailError && (
+              {emailError && (
                 <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                  {inlineEmailError}
+                  {emailError}
                 </p>
               )}
             </div>
-            <Input
-              label="Password"
-              type="password"
-              placeholder={mode === 'register' ? 'Minimum 6 characters' : 'Enter password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <div>
+              <Input
+                label="Password"
+                type="password"
+                placeholder={mode === 'register' ? 'Minimum 6 characters' : 'Enter password'}
+                value={password}
+                onChange={(e) => handlePasswordChange(e.target.value)}
+                className={passwordError ? '!border-rose-500 !ring-1 !ring-rose-500 focus:!border-rose-500 focus:!ring-rose-500' : ''}
+                aria-invalid={Boolean(passwordError)}
+                required
+              />
+              {passwordError && (
+                <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {passwordError}
+                </p>
+              )}
+            </div>
 
             {mode === 'register' && (
               <>
