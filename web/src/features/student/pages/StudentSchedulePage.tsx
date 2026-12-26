@@ -10,6 +10,7 @@ export function StudentSchedulePage() {
   const { user } = useAuth();
   const learnerId = user?.learnerId || '';
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [instructorNames, setInstructorNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -23,20 +24,33 @@ export function StudentSchedulePage() {
   const load = () => {
     if (!learnerId) return;
     setLoading(true);
-    studentApi
-      .getLessons(learnerId)
-      .then((data) => {
-        const nowMs = Date.now();
-        const upcoming = (Array.isArray(data) ? data : [])
-          .filter((l) => {
-            if (!['booked', 'needs_rebooking'].includes(l.status)) return false;
-            const endMs = new Date(l.end || l.start).getTime();
-            return Number.isNaN(endMs) || endMs >= nowMs;
-          })
-          .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
-        setLessons(upcoming);
+    Promise.allSettled([
+      studentApi.getLessons(learnerId),
+      studentApi.listInstructors(),
+    ])
+      .then(([lessonsRes, instRes]) => {
+        if (lessonsRes.status === 'fulfilled') {
+          const data = lessonsRes.value;
+          const nowMs = Date.now();
+          const upcoming = (Array.isArray(data) ? data : [])
+            .filter((l) => {
+              if (!['booked', 'needs_rebooking'].includes(l.status)) return false;
+              const endMs = new Date(l.end || l.start).getTime();
+              return Number.isNaN(endMs) || endMs >= nowMs;
+            })
+            .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+          setLessons(upcoming);
+        } else {
+          setError(lessonsRes.reason?.message || 'Failed to load schedule');
+        }
+        if (instRes.status === 'fulfilled' && Array.isArray(instRes.value)) {
+          const map: Record<string, string> = {};
+          for (const inst of instRes.value) {
+            map[inst.id] = inst.name;
+          }
+          setInstructorNames(map);
+        }
       })
-      .catch((e: any) => setError(e.message))
       .finally(() => setLoading(false));
   };
 
@@ -148,7 +162,16 @@ export function StudentSchedulePage() {
                   {formatShortDate(l.start)} · {formatTimeRange(l.start, l.end)}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Instructor: <strong>{l.instructorId}</strong> · Vehicle: <strong>{l.vehicleId}</strong>
+                  Instructor:{' '}
+                  <strong>
+                    {l.instructorId
+                      ? (() => {
+                          const iName = l.instructorName || instructorNames[l.instructorId];
+                          return iName ? `${iName} (${l.instructorId})` : l.instructorId;
+                        })()
+                      : 'Unassigned'}
+                  </strong>{' '}
+                  · Vehicle: <strong>{l.vehicleId || '—'}</strong>
                   {l.pickup ? ` · Pickup: ${l.pickup}` : ''}
                 </p>
               </div>
