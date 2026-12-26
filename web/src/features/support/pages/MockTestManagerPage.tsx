@@ -34,6 +34,8 @@ interface LearnerOverviewRow {
   name: string;
   phone: string | null;
   email: string | null;
+  loginEmail?: string | null;
+  hasAccount?: boolean;
   documentStatus: string | null;
   totalAttempts: number;
   latestScorePercent: number;
@@ -214,8 +216,18 @@ export function MockTestManagerPage() {
                 {filtered.map((l) => (
                   <tr key={l.learnerId} className="align-middle">
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-navy-900 dark:text-white">{l.name}</p>
-                      <p className="text-xs text-slate-500">{l.learnerId}{l.phone ? ` · ${l.phone}` : ''}</p>
+                      <p className="font-semibold text-navy-900 dark:text-white flex items-center gap-1.5">
+                        {l.name}
+                        {l.hasAccount ? (
+                          <Badge tone="emerald">Account Linked</Badge>
+                        ) : (
+                          <Badge tone="slate">No Login</Badge>
+                        )}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {l.learnerId}
+                        {l.loginEmail ? ` · ${l.loginEmail}` : l.phone ? ` · ${l.phone}` : ''}
+                      </p>
                     </td>
                     <td className="px-4 py-3 text-center tabular-nums">{l.totalAttempts}</td>
                     <td className="px-4 py-3 text-center tabular-nums font-medium">

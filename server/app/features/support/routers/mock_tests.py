@@ -111,10 +111,14 @@ def get_scheduled_overview(
     """Unified Mock Tests & Theory Readiness view: lists ALL real learners from Supabase."""
     threshold = get_readiness_threshold(db)
 
-    # All real learners from office_learners
+    # All real learners from office_learners + linked login accounts from core_users
     learner_rows = db.execute(
         text("SELECT id, name, phone, email, document_status FROM office_learners ORDER BY id")
     ).mappings().all()
+    user_rows = db.execute(
+        text("SELECT learner_id, email FROM core_users WHERE role = 'learner' AND learner_id IS NOT NULL")
+    ).mappings().all()
+    login_email_by_learner = {u["learner_id"]: u["email"] for u in user_rows}
 
     # All attempts grouped by learner
     attempts = db.query(MockAttempt).order_by(MockAttempt.created_at.desc()).all()
@@ -146,6 +150,8 @@ def get_scheduled_overview(
                 "name": l["name"] or lid,
                 "phone": l["phone"],
                 "email": l["email"],
+                "loginEmail": login_email_by_learner.get(lid),
+                "hasAccount": lid in login_email_by_learner,
                 "documentStatus": l["document_status"],
                 "totalAttempts": len(la),
                 "latestScorePercent": latest,
