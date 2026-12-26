@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLiveSync } from "../../../shared/useLiveSync";
 import { formatDateIst } from "../../../shared/dateUtils";
 import { officeApi } from "../api";
 import type { Course, Enrollment, Invoice, Learner, OfficeSettings } from "../types";
@@ -65,6 +66,13 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
   useEffect(() => {
     load();
   }, []);
+
+  useLiveSync(
+    () => {
+      if (!showCreate) load();
+    },
+    { intervalMs: 30_000, matchPrefixes: ["/office/"] }
+  );
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();

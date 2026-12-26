@@ -126,6 +126,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         expiresAt: Date.now() + GET_CACHE_TTL_MS,
         value: data,
       });
+    } else if (method !== 'GET' && typeof window !== 'undefined') {
+      // Notify any mounted live views so they refresh without a manual browser reload.
+      window.dispatchEvent(
+        new CustomEvent('firstgear:data-changed', { detail: { path, method } }),
+      );
     }
 
     return data as T;
