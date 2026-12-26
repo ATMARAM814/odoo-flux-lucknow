@@ -1,3 +1,4 @@
+import { getToken } from "../../shared/api";
 import type {
   ChargeSyncResult,
   Course,
@@ -31,11 +32,12 @@ async function req<T>(
   idempotencyKey?: string
 ): Promise<T> {
   const headers = new Headers(options.headers || {});
-  const sharedJwt = sessionStorage.getItem("firstgear_jwt");
+  const sharedJwt = getToken() || sessionStorage.getItem("firstgear_jwt");
   if (sharedJwt && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${sharedJwt}`);
+  } else if (!headers.has("Authorization")) {
+    headers.set("X-User-Id", currentUserId);
   }
-  headers.set("X-User-Id", currentUserId);
   if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -124,8 +126,12 @@ export const officeApi = {
       body: JSON.stringify({ signatureDataUrl, signerName }),
     }),
   downloadDocumentFile: async (docId: string, fileName: string) => {
+    const token = getToken();
+    const authHeaders: Record<string, string> = token
+      ? { Authorization: `Bearer ${token}` }
+      : { "X-User-Id": currentUserId };
     const resp = await fetch(`/api/v1/office/documents/${docId}/file`, {
-      headers: { "X-User-Id": currentUserId },
+      headers: authHeaders,
     });
     if (!resp.ok) {
       let msg = `Download failed (${resp.status})`;

@@ -68,14 +68,8 @@ def get_current_user(
             display_name=getattr(state_user, "display_name", getattr(state_user, "displayName", "")),
         )
 
-    # 2. Bearer demo token support: "Bearer demo:U_ADMIN"
-    if authorization and authorization.lower().startswith("bearer demo:"):
-        token_uid = authorization.split("demo:", 1)[1].strip()
-        if token_uid in DEMO_USERS:
-            return DEMO_USERS[token_uid]
-
-    # 2b. Unified FirstGear JWT Bearer token support (student/parent/staff/admin login)
-    if authorization and authorization.lower().startswith("bearer "):
+    # 2. Unified FirstGear JWT Bearer token support (preferred for all roles)
+    if authorization and authorization.lower().startswith("bearer ") and not authorization.lower().startswith("bearer demo:"):
         raw_token = authorization.split(" ", 1)[1].strip()
         try:
             import jwt
@@ -98,27 +92,35 @@ def get_current_user(
         except Exception:
             raise OfficeError(401, "INVALID_TOKEN", "Session expired or invalid token. Please sign in again.")
 
-    # 3. Explicit dev context headers
-    if x_user_id and x_user_id in DEMO_USERS and not x_user_role:
-        return DEMO_USERS[x_user_id]
+    # Dev/test-only header & demo-token fallbacks (strictly disabled in production)
+    import os
+    is_prod = os.getenv("APP_ENV", "development").strip().lower() == "production"
+    if not is_prod:
+        if authorization and authorization.lower().startswith("bearer demo:"):
+            token_uid = authorization.split("demo:", 1)[1].strip()
+            if token_uid in DEMO_USERS:
+                return DEMO_USERS[token_uid]
 
-    if x_user_role:
-        role = x_user_role.strip().lower()
-        if role not in VALID_ROLES:
-            raise OfficeError(403, "INVALID_ROLE", f"Unsupported role: {x_user_role}")
-        uid = x_user_id.strip() if x_user_id else f"U_{role.upper()}"
-        return UserContext(
-            user_id=uid,
-            role=role,
-            learner_id=x_learner_id.strip() if x_learner_id else None,
-            instructor_id=x_instructor_id.strip() if x_instructor_id else None,
-            display_name=DEMO_USERS[uid].display_name if uid in DEMO_USERS else uid,
-        )
+        if x_user_id and x_user_id in DEMO_USERS and not x_user_role:
+            return DEMO_USERS[x_user_id]
 
-    if x_user_id:
-        uid = x_user_id.strip()
-        if uid in DEMO_USERS:
-            return DEMO_USERS[uid]
+        if x_user_role:
+            role = x_user_role.strip().lower()
+            if role not in VALID_ROLES:
+                raise OfficeError(403, "INVALID_ROLE", f"Unsupported role: {x_user_role}")
+            uid = x_user_id.strip() if x_user_id else f"U_{role.upper()}"
+            return UserContext(
+                user_id=uid,
+                role=role,
+                learner_id=x_learner_id.strip() if x_learner_id else None,
+                instructor_id=x_instructor_id.strip() if x_instructor_id else None,
+                display_name=DEMO_USERS[uid].display_name if uid in DEMO_USERS else uid,
+            )
+
+        if x_user_id:
+            uid = x_user_id.strip()
+            if uid in DEMO_USERS:
+                return DEMO_USERS[uid]
 
     # Reject unauthenticated requests on private endpoints
     raise OfficeError(401, "UNAUTHENTICATED", "Authentication required. Provide valid user context.")

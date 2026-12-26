@@ -10,9 +10,41 @@ Conventions (Team_Integration.md):
 from __future__ import annotations
 
 from datetime import date, datetime
+import re
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _clean_required_name(v: str) -> str:
+    cleaned = (v or "").strip()
+    if not cleaned:
+        raise ValueError("Name cannot be empty or whitespace only.")
+    return cleaned
+
+
+def _validate_indian_phone(v: str) -> str:
+    cleaned = (v or "").strip()
+    digits = re.sub(r"\D", "", cleaned)
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    if len(digits) != 10:
+        raise ValueError("Please provide a valid 10-digit Indian mobile number.")
+    return cleaned
+
+
+def _validate_optional_email(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return None
+    cleaned = v.strip().lower()
+    if not cleaned:
+        return None
+    if not _EMAIL_RE.match(cleaned):
+        raise ValueError("Please provide a valid email address.")
+    return cleaned
 
 
 def to_camel(s: str) -> str:
@@ -91,6 +123,21 @@ class EnquiryCreate(CamelModel):
     notes: Optional[str] = None
     create_learner: bool = True
     force_new_learner: bool = False  # explicitly allow siblings sharing a phone number
+
+    @field_validator("student_name")
+    @classmethod
+    def _val_student_name(cls, v: str) -> str:
+        return _clean_required_name(v)
+
+    @field_validator("phone")
+    @classmethod
+    def _val_phone(cls, v: str) -> str:
+        return _validate_indian_phone(v)
+
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_email(v)
 
 
 class EnquiryUpdate(CamelModel):
@@ -173,6 +220,21 @@ class LearnerCreate(CamelModel):
     guardian_phone: Optional[str] = None
     notes: Optional[str] = None
 
+    @field_validator("name")
+    @classmethod
+    def _val_name(cls, v: str) -> str:
+        return _clean_required_name(v)
+
+    @field_validator("phone")
+    @classmethod
+    def _val_phone(cls, v: str) -> str:
+        return _validate_indian_phone(v)
+
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_email(v)
+
 
 class LearnerUpdate(CamelModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=160)
@@ -191,6 +253,21 @@ class LearnerUpdate(CamelModel):
     guardian_name: Optional[str] = None
     guardian_phone: Optional[str] = None
     notes: Optional[str] = None
+
+    @field_validator("name")
+    @classmethod
+    def _val_name(cls, v: Optional[str]) -> Optional[str]:
+        return _clean_required_name(v) if v is not None else None
+
+    @field_validator("phone")
+    @classmethod
+    def _val_phone(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_indian_phone(v) if v is not None else None
+
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_email(v)
 
 
 class ParentLinkCreate(CamelModel):
