@@ -107,22 +107,21 @@ export function FinesPage() {
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm table-fixed">
               <thead className="bg-slate-50 dark:bg-navy-800/60 text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="px-4 py-3 text-left">Ref / Vehicle</th>
-                  <th className="px-4 py-3 text-left">Time & Reason</th>
-                  <th className="px-4 py-3 text-left">Driver Lookup</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-left">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="w-[18%] px-4 py-3 text-left">Ref / Vehicle</th>
+                  <th className="w-[22%] px-4 py-3 text-left">Time &amp; Reason</th>
+                  <th className="w-[30%] px-4 py-3 text-left">Driver Lookup</th>
+                  <th className="w-[13%] px-4 py-3 text-right">Amount</th>
+                  <th className="w-[17%] px-4 py-3 text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-navy-800">
                 {fines.map((f) => (
-                  <tr key={f.id}>
+                  <tr key={f.id} className="align-middle">
                     <td className="px-4 py-3">
-                      <p className="font-semibold flex items-center gap-1.5"><ShieldAlert className="h-3.5 w-3.5 text-rose-600" /> {f.referenceNumber}</p>
+                      <p className="font-semibold flex items-center gap-1.5"><ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" /> {f.referenceNumber}</p>
                       <p className="text-xs text-slate-500">{f.vehicleId} · {f.registrationNumber}</p>
                     </td>
                     <td className="px-4 py-3">
@@ -143,16 +142,16 @@ export function FinesPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatPaise(f.amountPaise)}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone={f.status === 'paid' ? 'emerald' : f.status === 'disputed' ? 'amber' : 'rose'}>{f.status}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-right space-x-1">
-                      {f.status === 'unpaid' && (
-                        <>
-                          <Button size="sm" variant="outline" onClick={() => updateStatus(f.id, 'paid')}>Mark Paid</Button>
-                          <Button size="sm" variant="ghost" onClick={() => updateStatus(f.id, 'disputed')}>Dispute</Button>
-                        </>
-                      )}
+                    <td className="px-4 py-3 text-center">
+                      <div className="flex flex-col items-center gap-1.5">
+                        <Badge tone={f.status === 'paid' ? 'emerald' : f.status === 'disputed' ? 'amber' : 'rose'}>{f.status}</Badge>
+                        {f.status === 'unpaid' && (
+                          <div className="flex flex-wrap justify-center gap-1">
+                            <Button size="sm" variant="outline" onClick={() => updateStatus(f.id, 'paid')}>Mark Paid</Button>
+                            <Button size="sm" variant="ghost" onClick={() => updateStatus(f.id, 'disputed')}>Dispute</Button>
+                          </div>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
