@@ -59,7 +59,7 @@ def init_db(database_url: Optional[str] = None) -> Engine:
     global _engine, _SessionLocal
     url = database_url or get_settings().database_url
     shared_engine: Optional[Engine] = None
-    if database_url is None and not url.startswith("sqlite"):
+    if not url.startswith("sqlite"):
         try:
             from app.core.config import settings as core_settings
             from app.core.database import engine as core_engine

@@ -1,10 +1,15 @@
+import logging
 import os
+import time
 from contextlib import asynccontextmanager
 
 import jwt
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger("firstgear.perf")
 
 from app.core.auth_router import router as auth_router
 from app.core.config import settings
@@ -71,6 +76,7 @@ async def office_error_handler(_request: Request, exc: OfficeError):
         content={"code": exc.code, "message": exc.message},
     )
 
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -78,6 +84,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_timing_middleware(request: Request, call_next):
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.1f}"
+    if elapsed_ms >= 500.0 and request.url.path.startswith("/api/"):
+        logger.warning(
+            "slow_request method=%s path=%s status=%s duration_ms=%.1f",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
+    return response
 
 
 @app.middleware("http")
