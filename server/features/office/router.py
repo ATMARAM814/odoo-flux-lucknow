@@ -205,7 +205,7 @@ def read_settings(
 def update_settings(
     payload: OfficeSettingsUpdate,
     db: Session = Depends(get_db),
-    _: UserContext = Depends(require_roles({"admin"})),
+    _: UserContext = Depends(require_roles({"admin", "staff"})),
 ):
     row = get_or_create_settings(db)
     for k, v in payload.model_dump(exclude_unset=True).items():
@@ -823,7 +823,7 @@ def list_courses(
 def create_course(
     payload: CourseCreate,
     db: Session = Depends(get_db),
-    _: UserContext = Depends(require_roles({"admin"})),
+    _: UserContext = Depends(require_roles({"admin", "staff"})),
 ):
     code = payload.code.strip().upper()
     if db.execute(select(Course).where(Course.code == code)).scalar_one_or_none():
@@ -1570,7 +1570,7 @@ def get_payroll(
     period: str = Query(default="month"),
     from_date: Optional[date] = Query(default=None, alias="from"),
     to_date: Optional[date] = Query(default=None, alias="to"),
-    _: UserContext = Depends(require_roles({"admin"})),
+    _: UserContext = Depends(require_roles({"admin", "staff"})),
     peer: PeerAdapter = Depends(get_peer_adapter),
 ):
     start, end = _resolve_date_range(period, from_date, to_date)
