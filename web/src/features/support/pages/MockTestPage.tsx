@@ -121,14 +121,16 @@ export function MockTestPage() {
     setError('');
     const tType = testTypeOverride || selectedTestType;
     try {
-      const [qs, hist, sched] = await Promise.all([
+      const [qsRes, histRes, schedRes] = await Promise.allSettled([
         apiRequest<Question[]>(`/support/mock-tests/questions?testType=${tType}`),
         apiRequest<AttemptHistory>(`/support/mock-tests/attempts/${learnerId}`),
         apiRequest<ScheduledTest[]>(`/support/mock-tests/scheduled?learnerId=${learnerId}`),
       ]);
-      setQuestions(qs);
-      setHistory(hist);
-      setScheduled(sched);
+      if (qsRes.status === 'fulfilled') setQuestions(qsRes.value);
+      else setError(qsRes.reason instanceof Error ? qsRes.reason.message : 'Failed to load mock test questions');
+      if (histRes.status === 'fulfilled') setHistory(histRes.value);
+      if (schedRes.status === 'fulfilled') setScheduled(schedRes.value);
+      else setScheduled([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load mock test');
     } finally {
