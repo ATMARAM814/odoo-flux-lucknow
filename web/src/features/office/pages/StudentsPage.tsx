@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
+import { useAuth } from "../../../shared/auth";
 import { officeApi } from "../api";
 import type { Learner } from "../types";
 import { formatLabel } from "../utils";
 import { StatusBadge } from "../components/StatusBadge";
 
 export function StudentsPage({ onSelect }: { onSelect: (id: string) => void }) {
+  const { user } = useAuth();
+  const isParent = user?.role === "parent";
   const [learners, setLearners] = useState<Learner[]>([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
@@ -37,22 +40,26 @@ export function StudentsPage({ onSelect }: { onSelect: (id: string) => void }) {
     <div className="fg-card">
       <div className="fg-card-head">
         <div>
-          <h2 style={{ margin: 0 }}>Student Directory</h2>
+          <h2 style={{ margin: 0 }}>{isParent ? "My Child's Profile & Documents" : "Student Directory"}</h2>
           <div style={{ fontSize: 12, color: "var(--fg-muted)", marginTop: 2 }}>
-            Showing enrolled students only — leads &amp; trials stay in Enquiries &amp; CRM until enrolled.
+            {isParent
+              ? "Read-only access to your linked child's details and documents."
+              : "Showing enrolled students only — leads & trials stay in Enquiries & CRM until enrolled."}
           </div>
         </div>
-        <div className="fg-toolbar" style={{ marginBottom: 0 }}>
-          <input
-            className="fg-input"
-            style={{ width: 250 }}
-            placeholder="Search by ID, name, phone..."
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && load(q)}
-          />
-          <button className="fg-btn" onClick={() => load(q)}><Search size={14} /> Search</button>
-        </div>
+        {!isParent && (
+          <div className="fg-toolbar" style={{ marginBottom: 0 }}>
+            <input
+              className="fg-input"
+              style={{ width: 250 }}
+              placeholder="Search by ID, name, phone..."
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && load(q)}
+            />
+            <button className="fg-btn" onClick={() => load(q)}><Search size={14} /> Search</button>
+          </div>
+        )}
       </div>
 
       {error && <div className="fg-alert fg-alert-error">{error}</div>}
