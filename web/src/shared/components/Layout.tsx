@@ -94,6 +94,12 @@ export function Layout({
 
   const mainNavGroups: NavGroup[] = [
     {
+      label: 'Overview',
+      items: [
+        { to: '/admin/dashboard', label: 'Admin Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['admin'] },
+      ],
+    },
+    {
       label: 'Fleet & Support',
       items: [
         { to: '/support/fleet', label: 'Fleet & Vehicles', icon: <Car className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },

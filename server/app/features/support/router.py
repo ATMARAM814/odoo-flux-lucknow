@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.features.support.routers.admin_dashboard import router as admin_dashboard_router
 from app.features.support.routers.alerts import router as alerts_router
 from app.features.support.routers.breakdowns import router as breakdowns_router
 from app.features.support.routers.documents import router as documents_router
@@ -24,6 +25,7 @@ router.include_router(rto_router)
 router.include_router(mock_tests_router)
 router.include_router(readiness_router)
 router.include_router(alerts_router)
+router.include_router(admin_dashboard_router)
 
 
 @router.get("/status")

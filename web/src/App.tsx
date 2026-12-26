@@ -7,6 +7,7 @@ import { LoginPage } from './shared/components/LoginPage';
 import { LoadingState } from './shared/components/ui';
 import { OfficeApp } from './features/office/OfficeApp';
 import { OperationsRouter } from './features/operations/OperationsRouter';
+import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
 import { StudentDashboardPage } from './features/student/pages/StudentDashboardPage';
 import { StudentProfilePortalPage } from './features/student/pages/StudentProfilePortalPage';
 import { StudentCoursePage } from './features/student/pages/StudentCoursePage';
@@ -56,7 +57,9 @@ export default function App() {
   if (!user) return <LoginPage />;
 
   const defaultRoute =
-    user.role === 'instructor'
+    user.role === 'admin'
+      ? '/admin/dashboard'
+      : user.role === 'instructor'
       ? '/operations/my-dashboard'
       : user.role === 'learner'
       ? '/student/dashboard'
@@ -68,6 +71,12 @@ export default function App() {
     <Layout unreadCount={unreadCount}>
       <Routes>
         <Route path="/" element={<Navigate to={defaultRoute} replace />} />
+
+        {/* Admin Dashboard */}
+        <Route
+          path="/admin/dashboard"
+          element={user.role === 'admin' ? <AdminDashboardPage /> : <Navigate to={defaultRoute} replace />}
+        />
 
         {/* Unified Student Portal (14 sections, role-gated) */}
         <Route path="/student/dashboard" element={<StudentDashboardPage />} />
