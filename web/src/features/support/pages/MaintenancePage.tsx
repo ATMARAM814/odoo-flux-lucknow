@@ -391,13 +391,6 @@ export function MaintenancePage() {
             required
           />
 
-          <Input
-            label="Garage / Technician (optional)"
-            placeholder="e.g. Authorized Service Center / Manoj Patil"
-            value={sendForm.technicianName}
-            onChange={(e) => setSendForm({ ...sendForm, technicianName: e.target.value })}
-          />
-
           <Textarea
             label="Additional Details (optional)"
             placeholder="Describe symptoms or specific requests..."

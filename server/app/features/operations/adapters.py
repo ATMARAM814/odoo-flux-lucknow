@@ -308,13 +308,47 @@ class OfficeAdapter:
 
 
 class FleetAdapter:
-    """Read-only adapter for Shantanu's fleet module. Operations never mutates vehicle status."""
+    """Read-only adapter backed by live Supabase support_vehicles (real-time status sync)."""
 
     def __init__(self) -> None:
         self.settings = get_settings()
 
+    @staticmethod
+    def _to_dict(v: Any) -> dict[str, Any]:
+        return {
+            "id": v.id,
+            "registrationNumber": v.registration_number,
+            "vehicleType": v.vehicle_type,
+            "manufacturer": v.manufacturer,
+            "model": v.model,
+            "label": f"{v.id} · {v.manufacturer} {v.model} ({v.registration_number})",
+            "hasDualControls": bool(v.dual_control),
+            "dualControl": bool(v.dual_control),
+            "condition": v.condition,
+            "status": v.status,
+        }
+
+    def _query_db_vehicles(self) -> list[dict[str, Any]] | None:
+        try:
+            from app.core.database import SessionLocal
+            from app.features.support.models import Vehicle
+
+            db = SessionLocal()
+            try:
+                rows = db.query(Vehicle).order_by(Vehicle.id).all()
+                if rows:
+                    return [self._to_dict(v) for v in rows]
+                return []
+            finally:
+                db.close()
+        except Exception:
+            return None
+
     def list_vehicles(self, vehicle_type: str | None = None, only_available: bool = False) -> list[dict[str, Any]]:
-        if self.settings.mock_peers:
+        db_items = self._query_db_vehicles()
+        if db_items is not None:
+            items = db_items
+        elif self.settings.mock_peers:
             items = [dict(v) for v in MOCK_VEHICLES.values()]
         else:
             url = f"{self.settings.fleet_api_base_url}/vehicles"
@@ -331,6 +365,19 @@ class FleetAdapter:
         return items
 
     def get_vehicle(self, vehicle_id: str) -> dict[str, Any]:
+        try:
+            from app.core.database import SessionLocal
+            from app.features.support.models import Vehicle
+
+            db = SessionLocal()
+            try:
+                v = db.query(Vehicle).filter(Vehicle.id == vehicle_id).first()
+                if v:
+                    return self._to_dict(v)
+            finally:
+                db.close()
+        except Exception:
+            pass
         if self.settings.mock_peers:
             v = MOCK_VEHICLES.get(vehicle_id)
             if not v:
