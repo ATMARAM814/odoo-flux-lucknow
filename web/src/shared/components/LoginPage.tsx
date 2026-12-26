@@ -4,12 +4,15 @@ import { Car, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../auth';
 import { Button, Card, ErrorBanner, Input } from './ui';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 export function LoginPage() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'learner' | 'parent'>('learner');
   const [agreedTerms, setAgreedTerms] = useState(false);
@@ -18,13 +21,39 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const trimmedEmail = email.trim().toLowerCase();
+  const isEmailValid = EMAIL_REGEX.test(trimmedEmail);
+  const inlineEmailError =
+    emailTouched && trimmedEmail.length > 0 && !isEmailValid
+      ? 'Please enter a valid email address (e.g., name@example.com).'
+      : '';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setEmailTouched(true);
+
+    if (!trimmedEmail) {
+      setError('Please enter your email address.');
+      return;
+    }
+    if (!isEmailValid) {
+      setError('Please enter a valid email address (e.g., name@example.com).');
+      return;
+    }
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
 
     if (mode === 'register') {
+      if (name.trim().length < 2) {
+        setError('Please enter your full name (at least 2 characters).');
+        return;
+      }
       const digits = phone.replace(/\D/g, '');
-      if (digits.length < 10) {
+      const normalizedDigits = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+      if (normalizedDigits.length !== 10 || !/^[6-9]\d{9}$/.test(normalizedDigits)) {
         setError('Please enter a valid 10-digit Indian mobile number.');
         return;
       }
@@ -37,7 +66,7 @@ export function LoginPage() {
         return;
       }
       if (!agreedTerms) {
-        setError('Please agree to the Terms & Conditions to create your student account.');
+        setError('Please agree to the Terms & Conditions to create your account.');
         return;
       }
     }
@@ -45,11 +74,11 @@ export function LoginPage() {
     setLoading(true);
     try {
       if (mode === 'login') {
-        await login(email, password);
+        await login(trimmedEmail, password);
       } else {
         await register({
           name: name.trim(),
-          email: email.trim(),
+          email: trimmedEmail,
           password,
           phone: phone.trim() || undefined,
           role,
@@ -66,6 +95,7 @@ export function LoginPage() {
   const switchMode = (next: 'login' | 'register') => {
     setMode(next);
     setError('');
+    setEmailTouched(false);
   };
 
   return (
@@ -113,7 +143,7 @@ export function LoginPage() {
 
           {error && <ErrorBanner message={error} />}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
             {mode === 'register' && (
               <>
                 <div>
@@ -159,14 +189,22 @@ export function LoginPage() {
               </>
             )}
 
-            <Input
-              label="Email"
-              type="email"
-              placeholder="name@firstgear.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+            <div>
+              <Input
+                label="Email"
+                type="email"
+                placeholder="name@firstgear.in"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => setEmailTouched(true)}
+                required
+              />
+              {inlineEmailError && (
+                <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {inlineEmailError}
+                </p>
+              )}
+            </div>
             <Input
               label="Password"
               type="password"
