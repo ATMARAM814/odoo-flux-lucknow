@@ -185,7 +185,7 @@ export interface Payment {
   learnerId: string;
   receiptNumber: string;
   amountPaise: number;
-  method: "cash" | "upi" | "card";
+  method: "cash" | "upi" | "card" | "razorpay";
   reference?: string | null;
   receivedAt: string;
   recordedBy: string;
