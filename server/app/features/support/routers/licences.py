@@ -4,6 +4,7 @@ from typing import Literal
 
 from dateutil.relativedelta import relativedelta
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -272,6 +273,95 @@ def _sync_ll_expiry_reminders(db: Session, c: LicenceCase) -> None:
         )
 
 
+def _derive_ll_pdl_statuses(c: LicenceCase | None) -> tuple[str, str, bool]:
+    if not c:
+        return "Not Started", "Not Started", False
+    completed = bool(c.permanent_licence_number and c.permanent_issue_date) or c.stage == "permanent_licence_issued"
+    if completed:
+        return "Issued", "Issued", True
+    if c.stage in ("driving_test_passed",):
+        return "Issued", "Approved / Awaiting Issuance", False
+    if c.stage in ("driving_test_scheduled",):
+        return "Issued", "Applied / Test Scheduled", False
+    if c.stage in ("driving_test_failed",):
+        return "Issued", "Retest Needed", False
+    if c.ll_issue_date or c.stage in ("ll_issued", "waiting_period", "eligible_for_test"):
+        eligible_date, effective_expiry, state = compute_ll_dates(c.ll_issue_date, c.ll_recorded_expiry_date)
+        if state == "expired":
+            return "Expired", "Blocked (LL Expired)", False
+        if state == "eligible" or state == "expiring_soon":
+            return ("Expiring Soon" if state == "expiring_soon" else "Issued"), "Eligible to Apply", False
+        return "Issued", "Waiting Period (30 days)", False
+    if c.stage == "ll_test_scheduled":
+        return "Test Scheduled", "Pending LL", False
+    if c.stage == "ll_application":
+        return "Applied", "Pending LL", False
+    if c.stage == "documents_collected":
+        return "Docs Collected", "Pending LL", False
+    return "Not Started", "Not Started", False
+
+
+def _serialize_overview_row(learner: dict, c: LicenceCase | None) -> dict:
+    eligible_date, effective_expiry, eligibility_state = (
+        compute_ll_dates(c.ll_issue_date, c.ll_recorded_expiry_date) if c else (None, None, "no_ll")
+    )
+    ll_status, pdl_status, is_completed = _derive_ll_pdl_statuses(c)
+    today = datetime.now(IST).date()
+    days_waiting = max(0, (eligible_date - today).days) if eligible_date else None
+    days_expiry = (effective_expiry - today).days if effective_expiry else None
+    return {
+        "learnerId": learner["id"],
+        "learnerName": learner.get("name") or learner["id"],
+        "phone": learner.get("phone"),
+        "email": learner.get("email"),
+        "caseId": c.id if c else None,
+        "stage": c.stage if c else "documents_pending",
+        "llStatus": ll_status,
+        "pdlStatus": pdl_status,
+        "isCompleted": is_completed,
+        "isExistingLlHolder": bool(c.is_existing_ll_holder) if c else False,
+        "llNumber": c.ll_number if c else None,
+        "llIssueDate": c.ll_issue_date.isoformat() if (c and c.ll_issue_date) else None,
+        "llRecordedExpiryDate": c.ll_recorded_expiry_date.isoformat() if (c and c.ll_recorded_expiry_date) else None,
+        "pdlEligibilityDate": eligible_date.isoformat() if eligible_date else None,
+        "effectiveExpiryDate": effective_expiry.isoformat() if effective_expiry else None,
+        "daysRemainingWaiting": days_waiting,
+        "daysRemainingExpiry": days_expiry,
+        "eligibilityState": eligibility_state,
+        "rtoReference": c.rto_reference if c else None,
+        "permanentLicenceNumber": c.permanent_licence_number if c else None,
+        "permanentIssueDate": c.permanent_issue_date.isoformat() if (c and c.permanent_issue_date) else None,
+        "notes": c.notes if c else None,
+    }
+
+
+@router.get("/licences/overview")
+def licences_overview(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Unified LL & PDL tracking dashboard backed by ALL real learners in office_learners."""
+    rows = db.execute(
+        text("SELECT id, name, phone, email FROM office_learners ORDER BY id")
+    ).mappings().all()
+    cases = db.query(LicenceCase).all()
+    case_by_learner = {c.learner_id: c for c in cases}
+
+    learners_list = [dict(r) for r in rows]
+    if user.role in ("learner", "parent"):
+        learners_list = [r for r in learners_list if can_access_learner(user, r["id"])]
+
+    items = [_serialize_overview_row(l, case_by_learner.get(l["id"])) for l in learners_list]
+    summary = {
+        "totalLearners": len(items),
+        "llIssued": sum(1 for x in items if x["llIssueDate"]),
+        "eligibleForPdl": sum(1 for x in items if x["eligibilityState"] in ("eligible", "expiring_soon") and not x["isCompleted"]),
+        "expiringOrExpired": sum(1 for x in items if x["eligibilityState"] in ("expiring_soon", "expired") and not x["isCompleted"]),
+        "completed": sum(1 for x in items if x["isCompleted"]),
+    }
+    return {"summary": summary, "learners": items}
+
+
 @router.get("/licences")
 def list_licence_cases(
     stage: str | None = Query(default=None),
@@ -320,15 +410,21 @@ def get_licence_case(
 def create_licence_case(
     payload: LicenceCaseCreate,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+    _user: CurrentUser = Depends(require_roles("staff")),
 ):
     if db.query(LicenceCase).filter(LicenceCase.learner_id == payload.learner_id).first():
         raise AppError(409, "LICENCE_CASE_EXISTS", f"Licence case for '{payload.learner_id}' already exists")
 
+    stage = payload.stage
+    if payload.permanent_licence_number and payload.permanent_issue_date:
+        stage = "permanent_licence_issued"
+    elif payload.ll_issue_date and stage in ("documents_pending", "documents_collected", "ll_application", "ll_test_scheduled"):
+        stage = "ll_issued"
+
     c = LicenceCase(
         id=f"LIC-{uuid.uuid4().hex[:8].upper()}",
         learner_id=payload.learner_id,
-        stage=payload.stage,
+        stage=stage,
         is_existing_ll_holder=payload.is_existing_ll_holder,
         ll_number=payload.ll_number,
         ll_issue_date=payload.ll_issue_date,
@@ -352,13 +448,29 @@ def update_licence_case(
     learner_id: str,
     payload: LicenceCaseUpdate,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+    _user: CurrentUser = Depends(require_roles("staff")),
 ):
     c = db.query(LicenceCase).filter(LicenceCase.learner_id == learner_id).first()
     if not c:
-        raise AppError(404, "LICENCE_CASE_NOT_FOUND", f"No licence case found for '{learner_id}'")
+        # Auto-create tracking record for learners from office_learners on first staff update
+        c = LicenceCase(
+            id=f"LIC-{uuid.uuid4().hex[:8].upper()}",
+            learner_id=learner_id,
+            stage=payload.stage or "documents_pending",
+        )
+        db.add(c)
+        db.flush()
+
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(c, k, v)
+
+    # Automatically mark Completed when PDL issuance details are recorded
+    if c.permanent_licence_number and c.permanent_issue_date:
+        c.stage = "permanent_licence_issued"
+    elif c.ll_issue_date and c.stage in ("documents_pending", "documents_collected", "ll_application", "ll_test_scheduled"):
+        eligible_date, _, _ = compute_ll_dates(c.ll_issue_date, c.ll_recorded_expiry_date)
+        c.stage = "eligible_for_test" if (eligible_date and datetime.now(IST).date() >= eligible_date) else "waiting_period"
+
     db.flush()
     _sync_ll_expiry_reminders(db, c)
     db.commit()
