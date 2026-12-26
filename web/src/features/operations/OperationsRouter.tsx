@@ -13,16 +13,11 @@ import {
   Users,
 } from 'lucide-react'
 import { useAuth } from '../../shared/auth'
-import { InstructorsPage } from './pages/InstructorsPage'
+import { UnderDevelopmentPage } from '../../shared/components/UnderDevelopmentPage'
 import { InstructorDashboardPage } from './pages/InstructorDashboardPage'
 import { InstructorProfilePage } from './pages/InstructorProfilePage'
-import { TimetablePage } from './pages/TimetablePage'
 import { MyLessonsPage } from './pages/MyLessonsPage'
-import { InstructorProgressPage } from './pages/InstructorProgressPage'
 import { ProgressDashboardPage } from './pages/ProgressDashboardPage'
-import { ParentPortalPage } from './pages/ParentPortalPage'
-import { DisruptionsPage } from './pages/DisruptionsPage'
-import { DriverLookupPage } from './pages/DriverLookupPage'
 
 export const OperationsRouter: React.FC = () => {
   const { user } = useAuth()
@@ -133,20 +128,14 @@ export const OperationsRouter: React.FC = () => {
         <Route path="/" element={<Navigate to={defaultPath} replace />} />
         <Route path="my-dashboard" element={<InstructorDashboardPage />} />
         <Route path="profile" element={<InstructorProfilePage />} />
-        <Route
-          path="instructors"
-          element={role === 'instructor' ? <Navigate to="/operations/profile" replace /> : <InstructorsPage />}
-        />
-        <Route path="calendar" element={<TimetablePage />} />
+        <Route path="instructors" element={<UnderDevelopmentPage />} />
+        <Route path="calendar" element={<UnderDevelopmentPage />} />
         <Route path="my-lessons" element={<MyLessonsPage />} />
-        <Route path="instructor-log" element={<InstructorProgressPage />} />
+        <Route path="instructor-log" element={<UnderDevelopmentPage />} />
         <Route path="progress/:learnerId" element={<ProgressDashboardPage />} />
-        <Route
-          path="parent"
-          element={role === 'instructor' ? <Navigate to="/operations/calendar" replace /> : <ParentPortalPage />}
-        />
-        <Route path="disruptions" element={<DisruptionsPage />} />
-        <Route path="driver-lookup" element={<DriverLookupPage />} />
+        <Route path="parent" element={<UnderDevelopmentPage />} />
+        <Route path="disruptions" element={<UnderDevelopmentPage />} />
+        <Route path="driver-lookup" element={<UnderDevelopmentPage />} />
       </Routes>
     </div>
   )

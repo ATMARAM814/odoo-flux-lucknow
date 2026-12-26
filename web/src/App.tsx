@@ -5,6 +5,7 @@ import { useAuth } from './shared/auth';
 import { Layout } from './shared/components/Layout';
 import { LoginPage } from './shared/components/LoginPage';
 import { LoadingState } from './shared/components/ui';
+import { UnderDevelopmentPage } from './shared/components/UnderDevelopmentPage';
 import { OfficeApp } from './features/office/OfficeApp';
 import { OperationsRouter } from './features/operations/OperationsRouter';
 import { StudentDashboardPage } from './features/student/pages/StudentDashboardPage';
@@ -89,15 +90,15 @@ export default function App() {
         {/* Support & Fleet */}
         <Route path="/support/fleet" element={<FleetPage />} />
         <Route path="/support/documents" element={<DocumentsPage />} />
-        <Route path="/support/maintenance" element={<MaintenancePage />} />
-        <Route path="/support/fuel" element={<FuelPage />} />
-        <Route path="/support/breakdowns" element={<BreakdownsPage />} />
-        <Route path="/support/fines" element={<FinesPage />} />
-        <Route path="/support/licences" element={<LicencesPage />} />
-        <Route path="/support/rto-tests" element={<RtoTestsPage />} />
-        <Route path="/support/mock-test" element={<MockTestPage />} />
-        <Route path="/support/readiness" element={<ReadinessPage />} />
-        <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
+        <Route path="/support/maintenance" element={<UnderDevelopmentPage />} />
+        <Route path="/support/fuel" element={<UnderDevelopmentPage />} />
+        <Route path="/support/breakdowns" element={<UnderDevelopmentPage />} />
+        <Route path="/support/fines" element={<UnderDevelopmentPage />} />
+        <Route path="/support/licences" element={<UnderDevelopmentPage />} />
+        <Route path="/support/rto-tests" element={<UnderDevelopmentPage />} />
+        <Route path="/support/mock-test" element={<UnderDevelopmentPage />} />
+        <Route path="/support/readiness" element={<UnderDevelopmentPage />} />
+        <Route path="/support/notifications" element={<UnderDevelopmentPage />} />
 
         {/* Office — block learners from office/admin views */}
         <Route
