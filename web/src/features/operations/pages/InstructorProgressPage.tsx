@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Card, Spinner, formatDateIST, formatTimeIST } fro
 
 export const InstructorProgressPage: React.FC = () => {
   const { user } = useAuth()
+  const canGiveFeedback = user?.role === 'instructor'
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [selected, setSelected] = useState<Lesson | null>(null)
   const [skillsCatalog, setSkillsCatalog] = useState<{ car: { code: string; label: string }[]; scooter: { code: string; label: string }[] }>({ car: [], scooter: [] })
@@ -85,9 +86,13 @@ export const InstructorProgressPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-navy-900 dark:text-white">Instructor Lesson Completion &amp; Feedback</h2>
+        <h2 className="text-xl font-bold text-navy-900 dark:text-white">
+          {canGiveFeedback ? 'Lesson Completion & Feedback' : 'Lesson Feedback (View Only)'}
+        </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Mobile-friendly rating log • Records actual teaching minutes, driver, and skill scores
+          {canGiveFeedback
+            ? 'Record actual teaching minutes, driver, and skill ratings for your students'
+            : 'Read-only view of lesson feedback submitted by instructors'}
         </p>
       </div>
 
@@ -125,7 +130,56 @@ export const InstructorProgressPage: React.FC = () => {
         <Card>
           {!selected ? (
             <div className="py-12 text-center text-sm text-slate-500">
-              Tap a lesson on the left to complete it and record practical driving progress.
+              {canGiveFeedback
+                ? 'Tap a lesson on the left to complete it and record practical driving progress.'
+                : 'Select a lesson on the left to view its details and instructor feedback.'}
+            </div>
+          ) : !canGiveFeedback ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-navy-900 dark:text-white">
+                  {selected.id} — {selected.learnerName || selected.learnerId}
+                </h3>
+                <Badge variant="navy">{selected.vehicleType}</Badge>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-lg bg-slate-50 p-3 dark:bg-navy-800/60">
+                  <p className="text-slate-500">Instructor</p>
+                  <p className="mt-0.5 font-semibold text-navy-900 dark:text-white">{selected.instructorName || selected.instructorId || '—'}</p>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-3 dark:bg-navy-800/60">
+                  <p className="text-slate-500">Vehicle</p>
+                  <p className="mt-0.5 font-semibold text-navy-900 dark:text-white">{selected.vehicleId || '—'}</p>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-3 dark:bg-navy-800/60">
+                  <p className="text-slate-500">Status</p>
+                  <p className="mt-0.5 font-semibold capitalize text-navy-900 dark:text-white">{selected.status}</p>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-3 dark:bg-navy-800/60">
+                  <p className="text-slate-500">Schedule</p>
+                  <p className="mt-0.5 font-semibold text-navy-900 dark:text-white">{formatDateIST(selected.start)} · {formatTimeIST(selected.start)}</p>
+                </div>
+              </div>
+              {(() => {
+                const fb = (selected as Lesson & {
+                  feedback?: { feedbackText?: string; weaknesses?: string; recommendedNextPractice?: string } | null
+                }).feedback
+                return fb ? (
+                  <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-xs dark:border-navy-700">
+                    <p className="font-semibold text-navy-900 dark:text-white">Instructor Feedback</p>
+                    <p className="text-slate-600 dark:text-slate-300">{fb.feedbackText || 'No comment recorded.'}</p>
+                    {fb.weaknesses && (
+                      <p className="text-amber-700 dark:text-amber-300"><b>Areas to improve:</b> {fb.weaknesses}</p>
+                    )}
+                    {fb.recommendedNextPractice && (
+                      <p className="text-teal-700 dark:text-teal-300"><b>Next practice:</b> {fb.recommendedNextPractice}</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">No feedback submitted by the instructor yet.</p>
+                )
+              })()}
+              <p className="text-[11px] italic text-slate-400">Read-only view — only the assigned instructor can submit or edit lesson feedback.</p>
             </div>
           ) : (
             <form onSubmit={handleCompleteAndSave} className="space-y-4">

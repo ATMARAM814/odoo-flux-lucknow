@@ -851,10 +851,10 @@ def save_lesson_feedback(
     lesson = db.get(Lesson, lesson_id)
     if not lesson:
         raise AppError(404, "LESSON_NOT_FOUND", f"Lesson '{lesson_id}' not found")
-    if user.role == "instructor" and user.instructorId != lesson.instructor_id:
-        raise AppError(403, "FORBIDDEN", "Only the assigned instructor or staff can submit feedback")
-    if user.role not in ("admin", "staff", "instructor"):
-        raise AppError(403, "FORBIDDEN", "Only instructors or staff can record driving progress feedback")
+    if user.role != "instructor":
+        raise AppError(403, "FORBIDDEN", "Only the assigned instructor can submit or edit lesson feedback.")
+    if user.instructorId != lesson.instructor_id:
+        raise AppError(403, "FORBIDDEN", "Only the assigned instructor can submit feedback for this lesson.")
 
     skill_catalog = {s["code"]: s["label"] for s in get_skills_for_vehicle_type(lesson.vehicle_type)}
 
