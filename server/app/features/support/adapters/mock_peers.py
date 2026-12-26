@@ -171,7 +171,7 @@ class MockOfficeAdapter:
         db_l = self._db_learner(learner_id)
         if base and db_l:
             merged = dict(base)
-            merged["linkedParentUserIds"] = list(dict.fromkeys((base.get("linkedParentUserIds") or []) + db_l["linkedParentUserIds"]))
+            merged["linkedParentUserIds"] = db_l["linkedParentUserIds"]
             return merged
         return dict(base) if base else db_l
 
@@ -187,7 +187,7 @@ class MockOfficeAdapter:
                     if not db_l:
                         continue
                     if l.id in by_id:
-                        by_id[l.id]["linkedParentUserIds"] = list(dict.fromkeys((by_id[l.id].get("linkedParentUserIds") or []) + db_l["linkedParentUserIds"]))
+                        by_id[l.id]["linkedParentUserIds"] = db_l["linkedParentUserIds"]
                     else:
                         by_id[l.id] = db_l
             finally:

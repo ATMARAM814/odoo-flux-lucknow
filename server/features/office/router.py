@@ -943,6 +943,7 @@ def accept_parent_link(
     return _enrich_parent_link(db, link)
 
 
+@router.delete("/parent-links/{link_id}")
 @router.post("/parent-links/{link_id}/reject")
 def reject_parent_link(
     link_id: str,
