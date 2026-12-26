@@ -446,11 +446,13 @@ def update_admin_user(
     if not u:
         raise AppError(404, "USER_NOT_FOUND", f"User '{user_id}' not found")
     if payload.role is not None:
+        if u.role == "admin" or u.id == _user.user_id:
+            raise AppError(403, "CANNOT_MODIFY_ADMIN", "Admin account roles cannot be changed.")
         if u.role in USER_ROLES:
             raise AppError(403, "ROLE_LOCKED", "Student and Parent user roles cannot be changed.")
         r = payload.role.strip().lower()
-        if r not in STAFF_ROLES:
-            raise AppError(422, "INVALID_ROLE", "Staff roles can only be changed between admin, staff, and instructor.")
+        if r not in {"staff", "instructor"}:
+            raise AppError(422, "INVALID_ROLE", "Staff roles can only be changed between staff and instructor.")
         u.role = r
     if payload.name is not None:
         u.name = payload.name.strip()
