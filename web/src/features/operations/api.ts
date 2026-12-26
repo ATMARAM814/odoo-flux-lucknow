@@ -82,6 +82,15 @@ export const opsApi = {
       method: 'POST',
     }),
 
+  updateShifts: (
+    instructorId: string,
+    shifts: { dayOfWeek: number; shiftType: 'morning' | 'evening'; startTime: string; endTime: string; isActive: boolean }[],
+  ) =>
+    apiRequest<Instructor>(`/operations/instructors/${instructorId}/shifts`, {
+      method: 'PUT',
+      body: JSON.stringify({ shifts }),
+    }),
+
   getSlots: (params: {
     date: string
     vehicleType: string
