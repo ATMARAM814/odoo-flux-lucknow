@@ -94,18 +94,27 @@ interface OverviewResponse {
 }
 
 const STAGE_OPTIONS = [
-  { value: 'documents_pending', label: '1. LL Application — Not Started' },
-  { value: 'documents_collected', label: '1. Documents Collected' },
-  { value: 'll_application', label: '1. LL Application — Submitted' },
-  { value: 'll_test_scheduled', label: '1. LL Test Scheduled' },
+  { value: 'll_application', label: '1. LL Application Submitted' },
   { value: 'll_issued', label: '2. LL Issued' },
-  { value: 'waiting_period', label: '3. Waiting Period (30 days)' },
-  { value: 'eligible_for_test', label: '3. Eligible for PDL' },
-  { value: 'driving_test_scheduled', label: '4-5. PDL Applied / RTO Scheduled' },
-  { value: 'driving_test_failed', label: '5. RTO Retest Needed' },
-  { value: 'driving_test_passed', label: '5. RTO Passed (Awaiting DL)' },
-  { value: 'permanent_licence_issued', label: '6. DL Issued — Completed' },
+  { value: 'waiting_period', label: '3. Waiting for Eligibility' },
+  { value: 'eligible_for_test', label: '4. PDL Eligible' },
+  { value: 'driving_test_scheduled', label: '5. PDL Application Submitted' },
+  { value: 'driving_test_passed', label: '6. RTO Progress' },
+  { value: 'permanent_licence_issued', label: '7. DL Issued – Completed' },
 ];
+
+function addSixMonths(isoDate: string): string {
+  if (!isoDate) return '';
+  const d = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return '';
+  const targetMonth = d.getMonth() + 6;
+  const targetDay = d.getDate();
+  d.setDate(1);
+  d.setMonth(targetMonth);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(targetDay, lastDay));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 function StepIcon({ state }: { state: TimelineStep['state'] }) {
   if (state === 'done') return <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />;
@@ -130,15 +139,13 @@ export function LicencesPage() {
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
-    stage: 'documents_pending',
+    stage: 'll_application',
     llNumber: '',
     llIssueDate: '',
     llRecordedExpiryDate: '',
     rtoReference: '',
-    nextTestDate: '',
     permanentLicenceNumber: '',
     permanentIssueDate: '',
-    notes: '',
   });
 
   const load = async () => {
@@ -163,16 +170,15 @@ export function LicencesPage() {
 
   const openLearner = (row: LicenceRow) => {
     setSelected(row);
+    const validStage = STAGE_OPTIONS.some((o) => o.value === row.stage) ? row.stage : 'll_application';
     setForm({
-      stage: row.stage,
+      stage: validStage,
       llNumber: row.llNumber || '',
       llIssueDate: row.llIssueDate || '',
-      llRecordedExpiryDate: row.llRecordedExpiryDate || '',
+      llRecordedExpiryDate: row.llRecordedExpiryDate || (row.llIssueDate ? addSixMonths(row.llIssueDate) : ''),
       rtoReference: row.rtoReference || '',
-      nextTestDate: row.nextTestDate || '',
       permanentLicenceNumber: row.permanentLicenceNumber || '',
       permanentIssueDate: row.permanentIssueDate || '',
-      notes: row.notes || '',
     });
   };
 
@@ -190,10 +196,8 @@ export function LicencesPage() {
           llIssueDate: form.llIssueDate || null,
           llRecordedExpiryDate: form.llRecordedExpiryDate || null,
           rtoReference: form.rtoReference.trim() || null,
-          nextTestDate: form.nextTestDate || null,
           permanentLicenceNumber: form.permanentLicenceNumber.trim() || null,
           permanentIssueDate: form.permanentIssueDate || null,
-          notes: form.notes.trim() || null,
         }),
       });
       toast.push(
@@ -576,31 +580,30 @@ export function LicencesPage() {
                     label="LL Issue Date"
                     type="date"
                     value={form.llIssueDate}
-                    onChange={(e) => setForm({ ...form, llIssueDate: e.target.value })}
+                    onChange={(e) => {
+                      const nextIssue = e.target.value;
+                      setForm({
+                        ...form,
+                        llIssueDate: nextIssue,
+                        llRecordedExpiryDate: nextIssue ? addSixMonths(nextIssue) : '',
+                      });
+                    }}
                   />
                 </div>
 
                 <Input
-                  label="LL Expiry Date (blank = auto +6 months)"
+                  label="LL Expiry Date (auto +6 months, editable)"
                   type="date"
                   value={form.llRecordedExpiryDate}
                   onChange={(e) => setForm({ ...form, llRecordedExpiryDate: e.target.value })}
                 />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input
-                    label="RTO Reference (if provided)"
-                    placeholder="RTO-MH12-..."
-                    value={form.rtoReference}
-                    onChange={(e) => setForm({ ...form, rtoReference: e.target.value })}
-                  />
-                  <Input
-                    label="RTO Appointment / Test Date"
-                    type="date"
-                    value={form.nextTestDate}
-                    onChange={(e) => setForm({ ...form, nextTestDate: e.target.value })}
-                  />
-                </div>
+                <Input
+                  label="RTO Reference (if provided)"
+                  placeholder="RTO-MH12-..."
+                  value={form.rtoReference}
+                  onChange={(e) => setForm({ ...form, rtoReference: e.target.value })}
+                />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input
@@ -616,12 +619,6 @@ export function LicencesPage() {
                     onChange={(e) => setForm({ ...form, permanentIssueDate: e.target.value })}
                   />
                 </div>
-
-                <Textarea
-                  label="Notes (optional)"
-                  value={form.notes}
-                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                />
 
                 <div className="flex justify-end gap-2 pt-2">
                   <Button variant="outline" type="button" onClick={() => setSelected(null)}>Cancel</Button>
