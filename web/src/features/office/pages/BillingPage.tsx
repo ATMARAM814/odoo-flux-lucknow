@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Bell, Printer, RefreshCw, Search, Settings } from "lucide-react";
+import { useLiveSync } from "../../../shared/useLiveSync";
 import { formatDateIst, formatDateTimeIst } from "../../../shared/dateUtils";
 import { officeApi } from "../api";
 import type { Invoice, OfficeSettings } from "../types";
@@ -62,6 +63,13 @@ export function BillingPage() {
   useEffect(() => {
     load();
   }, []);
+
+  useLiveSync(
+    () => {
+      if (!printTarget && !showSettings && !submitting) load();
+    },
+    { intervalMs: 30_000, matchPrefixes: ["/office/"] }
+  );
 
   const openPayModal = (inv: Invoice) => {
     setError(null);

@@ -25,6 +25,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useLiveSync } from '../../../shared/useLiveSync';
 import { apiRequest } from '../../../shared/api';
 import { formatDate } from '../../../shared/types';
 import { formatINR } from '../utils';
@@ -104,6 +105,13 @@ export function ReportsPage({ onOpenLearner: _onOpenLearner }: { onOpenLearner?:
       load(period);
     }
   }, [period, load]);
+
+  useLiveSync(
+    () => {
+      if (!loading) load(period, fromDate, toDate, true);
+    },
+    { intervalMs: 30_000, matchPrefixes: ['/office/', '/support/', '/operations/'] }
+  );
 
   const trendData = (data?.charts.revenueVsExpenses || []).map((r) => ({
     label: r.date.slice(5),

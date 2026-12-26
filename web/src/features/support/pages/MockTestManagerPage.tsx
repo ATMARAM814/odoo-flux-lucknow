@@ -12,6 +12,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import { useLiveSync } from '../../../shared/useLiveSync';
 import { apiRequest } from '../../../shared/api';
 import { formatDate, formatDateTime } from '../../../shared/types';
 import {
@@ -158,6 +159,13 @@ export function MockTestManagerPage() {
   useEffect(() => {
     load();
   }, []);
+
+  useLiveSync(
+    () => {
+      if (!scheduleTarget && !qModalOpen && !submitting) load();
+    },
+    { intervalMs: 30_000, matchPrefixes: ['/support/mock-tests'] }
+  );
 
   const openSchedule = (row: LearnerOverviewRow) => {
     setScheduleTarget(row);

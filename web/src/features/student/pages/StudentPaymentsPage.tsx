@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, CreditCard, Printer, ShieldCheck } from 'lucide-react';
+import { useLiveSync } from '../../../shared/useLiveSync';
 import { useAuth } from '../../../shared/auth';
 import { formatDateTimeIST, formatINR, formatShortDate, labelize, studentApi } from '../studentApi';
 import type { Invoice } from '../../office/types';
@@ -80,6 +81,13 @@ export function StudentPaymentsPage() {
   useEffect(() => {
     load();
   }, [learnerId]);
+
+  useLiveSync(
+    () => {
+      if (!paying && !payTarget && !selected) load();
+    },
+    { intervalMs: 30_000, matchPrefixes: ['/office/'] }
+  );
 
   const handlePaySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
