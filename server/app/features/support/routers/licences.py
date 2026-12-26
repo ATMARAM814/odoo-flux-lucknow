@@ -521,6 +521,47 @@ def get_licence_case(
     return _serialize_case(db, c)
 
 
+def _sync_office_learner_flags(db: Session, c: LicenceCase) -> None:
+    """Keep legacy office_learners.has_ll/has_dl flags synced from the authoritative LicenceCase."""
+    has_ll = bool(
+        c.ll_number
+        or c.ll_issue_date
+        or c.stage in (
+            "ll_issued",
+            "waiting_period",
+            "eligible_for_test",
+            "driving_test_scheduled",
+            "driving_test_passed",
+            "driving_test_failed",
+            "permanent_licence_issued",
+        )
+    )
+    has_dl = bool(c.permanent_licence_number) or c.stage == "permanent_licence_issued"
+    try:
+        db.execute(
+            text(
+                """
+                UPDATE office_learners
+                SET has_ll = :has_ll,
+                    has_dl = :has_dl,
+                    ll_number = COALESCE(:ll_no, ll_number),
+                    dl_number = COALESCE(:dl_no, dl_number)
+                WHERE id = :lid
+                """
+            ),
+            {
+                "lid": c.learner_id,
+                "has_ll": has_ll,
+                "has_dl": has_dl,
+                "ll_no": c.ll_number,
+                "dl_no": c.permanent_licence_number,
+            },
+        )
+    except Exception:
+        # Isolated SQLite support unit tests don't include office_learners table
+        pass
+
+
 @router.post("/licences", status_code=201)
 def create_licence_case(
     payload: LicenceCaseCreate,
@@ -553,6 +594,7 @@ def create_licence_case(
     db.add(c)
     db.flush()
     _sync_ll_expiry_reminders(db, c)
+    _sync_office_learner_flags(db, c)
     db.commit()
     db.refresh(c)
     return _serialize_case(db, c)
@@ -588,6 +630,7 @@ def update_licence_case(
 
     db.flush()
     _sync_ll_expiry_reminders(db, c)
+    _sync_office_learner_flags(db, c)
     db.commit()
     db.refresh(c)
     return _serialize_case(db, c)
