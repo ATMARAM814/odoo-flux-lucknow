@@ -54,7 +54,14 @@ export default function App() {
     );
   }
 
-  if (!user) return <LoginPage />;
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
 
   const defaultRoute =
     user.role === 'admin'
@@ -71,6 +78,7 @@ export default function App() {
     <Layout unreadCount={unreadCount}>
       <Routes>
         <Route path="/" element={<Navigate to={defaultRoute} replace />} />
+        <Route path="/login" element={<Navigate to={defaultRoute} replace />} />
 
         {/* Admin Dashboard */}
         <Route
