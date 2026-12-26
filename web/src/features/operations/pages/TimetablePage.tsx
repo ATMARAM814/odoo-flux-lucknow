@@ -122,7 +122,7 @@ export const TimetablePage: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-navy-900 dark:text-white">Interactive Timetable &amp; Smart Scheduler</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Overlap-safe [start, end) booking engine • 06:00–20:00 IST
+            Manage daily lesson schedules and prevent double bookings · 6:00 AM – 8:00 PM IST
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
