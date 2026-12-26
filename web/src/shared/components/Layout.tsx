@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -36,6 +36,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../auth';
+import { apiRequest } from '../api';
 import { useTheme } from '../theme';
 import { ROLE_LABELS } from '../types';
 
@@ -54,43 +55,79 @@ export function Layout({
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [hasActiveEnrollment, setHasActiveEnrollment] = useState<boolean>(true);
 
-  const studentNavGroups: NavGroup[] = [
-    {
-      label: 'My Journey',
-      items: [
-        { to: '/student/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
-        { to: '/student/profile', label: 'My Profile', icon: <User className="h-4 w-4" /> },
-        { to: '/student/course', label: 'My Course', icon: <BookOpen className="h-4 w-4" /> },
-      ],
-    },
-    {
-      label: 'Lessons & Progress',
-      items: [
-        { to: '/student/book', label: 'Book a Lesson', icon: <CalendarPlus className="h-4 w-4" /> },
-        { to: '/student/schedule', label: 'My Schedule', icon: <CalendarDays className="h-4 w-4" /> },
-        { to: '/student/history', label: 'Lesson History', icon: <History className="h-4 w-4" /> },
-        { to: '/student/progress', label: 'Driving Progress', icon: <TrendingUp className="h-4 w-4" /> },
-      ],
-    },
-    {
-      label: 'Tests, Licence & Docs',
-      items: [
-        { to: '/student/mock-tests', label: 'Mock Tests', icon: <ClipboardCheck className="h-4 w-4" /> },
-        { to: '/student/licence', label: 'Driving Licence', icon: <FileCheck2 className="h-4 w-4" /> },
-        { to: '/student/documents', label: 'Documents', icon: <FileUp className="h-4 w-4" /> },
-        { to: '/student/payments', label: 'Payments & Invoices', icon: <CreditCard className="h-4 w-4" /> },
-      ],
-    },
-    {
-      label: 'Account',
-      items: [
-        { to: '/student/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
-        { to: '/student/support', label: 'Feedback & Support', icon: <MessageSquare className="h-4 w-4" /> },
-        { to: '/student/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
-      ],
-    },
-  ];
+  useEffect(() => {
+    if (user?.role !== 'learner' || !user.learnerId) {
+      setHasActiveEnrollment(true);
+      return;
+    }
+    let cancelled = false;
+    apiRequest<any[]>(`/office/enrollments?learnerId=${encodeURIComponent(user.learnerId)}`)
+      .then((list) => {
+        if (cancelled) return;
+        const active = Array.isArray(list) && list.some((e) => e.status === 'active');
+        setHasActiveEnrollment(active);
+      })
+      .catch(() => {
+        if (!cancelled) setHasActiveEnrollment(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role, user?.learnerId]);
+
+  const studentNavGroups: NavGroup[] = hasActiveEnrollment
+    ? [
+        {
+          label: 'My Journey',
+          items: [
+            { to: '/student/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
+            { to: '/student/profile', label: 'My Profile', icon: <User className="h-4 w-4" /> },
+            { to: '/student/course', label: 'My Course', icon: <BookOpen className="h-4 w-4" /> },
+          ],
+        },
+        {
+          label: 'Lessons & Progress',
+          items: [
+            { to: '/student/book', label: 'Book a Lesson', icon: <CalendarPlus className="h-4 w-4" /> },
+            { to: '/student/schedule', label: 'My Schedule', icon: <CalendarDays className="h-4 w-4" /> },
+            { to: '/student/history', label: 'Lesson History', icon: <History className="h-4 w-4" /> },
+            { to: '/student/progress', label: 'Driving Progress', icon: <TrendingUp className="h-4 w-4" /> },
+          ],
+        },
+        {
+          label: 'Tests, Licence & Docs',
+          items: [
+            { to: '/student/mock-tests', label: 'Mock Tests', icon: <ClipboardCheck className="h-4 w-4" /> },
+            { to: '/student/licence', label: 'Driving Licence', icon: <FileCheck2 className="h-4 w-4" /> },
+            { to: '/student/documents', label: 'Documents', icon: <FileUp className="h-4 w-4" /> },
+            { to: '/student/payments', label: 'Payments & Invoices', icon: <CreditCard className="h-4 w-4" /> },
+          ],
+        },
+        {
+          label: 'Account',
+          items: [
+            { to: '/student/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
+            { to: '/student/support', label: 'Feedback & Support', icon: <MessageSquare className="h-4 w-4" /> },
+            { to: '/student/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
+          ],
+        },
+      ]
+    : [
+        {
+          label: 'Student Admissions Portal',
+          items: [
+            { to: '/student/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
+            { to: '/student/profile', label: 'My Profile', icon: <User className="h-4 w-4" /> },
+            { to: '/student/courses', label: 'Explore Courses', icon: <BookOpen className="h-4 w-4" /> },
+            { to: '/student/book', label: 'Book a Trial', icon: <CalendarPlus className="h-4 w-4" /> },
+            { to: '/student/schedule', label: 'My Trial', icon: <CalendarDays className="h-4 w-4" /> },
+            { to: '/student/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
+            { to: '/student/settings', label: 'Account Settings', icon: <Settings className="h-4 w-4" /> },
+          ],
+        },
+      ];
 
   const mainNavGroups: NavGroup[] = [
     {
@@ -128,7 +165,7 @@ export function Layout({
       label: 'Office & Billing',
       items: [
         { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['staff'] },
-        { to: '/office/enquiries', label: 'Enquiries & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/office/enquiries', label: 'Admissions & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/students', label: 'Students & Docs', icon: <Users className="h-4 w-4" />, roles: ['staff', 'parent'] },
         { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['staff'] },

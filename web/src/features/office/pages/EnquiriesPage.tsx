@@ -33,6 +33,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
   const [convertTarget, setConvertTarget] = useState<Enquiry | null>(null);
   const [trialTarget, setTrialTarget] = useState<Enquiry | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [followUpError, setFollowUpError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
@@ -102,11 +103,17 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
     e.preventDefault();
     setError(null);
     setPhoneError(null);
+    setEmailError(null);
     setFollowUpError(null);
 
     const digits = form.phone.replace(/\D/g, "");
     if (digits.length < 10) {
       setPhoneError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    const emailTrimmed = form.email.trim().toLowerCase();
+    if (!emailTrimmed || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailTrimmed)) {
+      setEmailError("A valid email address is required (used as the student login ID).");
       return;
     }
     if (!form.followUpDate) {
@@ -121,6 +128,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
     try {
       const created = await officeApi.createEnquiry({
         ...form,
+        email: emailTrimmed,
         age: form.age ? Number(form.age) : null,
         followUpDate: form.followUpDate,
       });
@@ -205,9 +213,13 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
       });
       setTrialTarget(null);
       const acct = (res as any).studentAccount;
-      if (acct?.email) {
+      if (acct?.email && acct.created && acct.temporaryPassword) {
         setNotice(
-          `Trial requested! Booking ref: ${res.booking.id} · Student Portal Login → Email: ${acct.email} | Password: ${acct.password}`
+          `Trial requested! Booking ref: ${res.booking.id} · Student Login Created → Email: ${acct.email} | Temp Password: ${acct.temporaryPassword}`
+        );
+      } else if (acct?.email) {
+        setNotice(
+          `Trial requested! Booking ref: ${res.booking.id} · Reusing existing student login: ${acct.email}`
         );
       } else {
         setNotice(`Trial requested! Booking ref: ${res.booking.id}`);
@@ -295,19 +307,12 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
 
       <div className="fg-card">
         <div className="fg-card-head">
-          <h2>Enquiry & CRM Pipeline</h2>
-          <button
-            className="fg-btn fg-btn-primary"
-            onClick={() => {
-              const today = getTodayIst();
-              setForm((f) => ({ ...f, followUpDate: today }));
-              setFollowUpError(null);
-              setPhoneError(null);
-              setShowCreate(true);
-            }}
-          >
-            <Plus size={15} /> New Enquiry
-          </button>
+          <div>
+            <h2>Admissions & CRM Pipeline</h2>
+            <div style={{ fontSize: 12, color: "var(--fg-muted)", marginTop: 2 }}>
+              Students self-register online — track trials, enrollments, and follow-ups automatically.
+            </div>
+          </div>
         </div>
 
         <div className="fg-toolbar">
@@ -512,8 +517,23 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
                 )}
               </div>
               <div className="fg-field">
-                <label>Email</label>
-                <input className="fg-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <label>Email * (Student Login ID)</label>
+                <input
+                  className="fg-input"
+                  type="email"
+                  required
+                  placeholder="student@example.com"
+                  value={form.email}
+                  onChange={(e) => {
+                    setForm({ ...form, email: e.target.value });
+                    if (emailError) setEmailError(null);
+                  }}
+                />
+                {emailError && (
+                  <div style={{ color: "var(--fg-bad)", fontSize: 12, marginTop: 4, fontWeight: 500 }}>
+                    {emailError}
+                  </div>
+                )}
               </div>
             </div>
             <div style={{ display: "flex", gap: 20, marginTop: 14 }}>

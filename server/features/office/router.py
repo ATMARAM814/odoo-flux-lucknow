@@ -451,56 +451,87 @@ def request_trial_for_enquiry(
     db.refresh(enq)
 
     # Auto-provision a real Student Portal login account when a trial lesson is scheduled
-    student_account = None
+    student_account = _ensure_student_account(
+        learner_id=enq.learner_id,
+        student_name=enq.student_name,
+        email=enq.email,
+        phone=enq.phone,
+    )
+
+    return {"enquiry": enquiry_to_out(db, enq), "booking": booking, "studentAccount": student_account}
+
+
+def _ensure_student_account(
+    *,
+    learner_id: str,
+    student_name: str,
+    email: Optional[str],
+    phone: str,
+) -> Optional[dict[str, Any]]:
+    """Create a Student Portal login account if one does not already exist for learner_id.
+
+    - Reuses an existing account for the same learner without resetting password.
+    - Uses temp password '1234' ONLY in non-production demo mode; generates a random
+      secure password in production.
+    - Never links an email belonging to an unrelated user.
+    """
+    import os
+    import re
+    import secrets
+
     try:
-        import re
         from app.core.database import SessionLocal as CoreSessionLocal
         from app.core.models import User as CoreUser
         from app.core.security import hash_password
-
-        first_name = re.sub(r"[^a-z0-9]", "", enq.student_name.strip().split()[0].lower()) or "student"
-        temp_password = f"{first_name}@123"
-        login_email = (enq.email or "").strip().lower() or f"{first_name}.{enq.learner_id.lower()}@firstgear.in"
-
-        with CoreSessionLocal() as core_db:
-            existing_user = core_db.query(CoreUser).filter(CoreUser.learner_id == enq.learner_id).first()
-            if existing_user:
-                student_account = {
-                    "email": existing_user.email,
-                    "username": existing_user.email,
-                    "password": temp_password,
-                    "learnerId": enq.learner_id,
-                    "created": False,
-                }
-            else:
-                # Ensure unique email
-                if core_db.query(CoreUser).filter(CoreUser.email == login_email).first():
-                    login_email = f"{first_name}.{enq.learner_id.lower()}@firstgear.in"
-                new_user = CoreUser(
-                    id=f"U-{enq.learner_id}",
-                    email=login_email,
-                    name=enq.student_name.strip(),
-                    role="learner",
-                    password_hash=hash_password(temp_password),
-                    phone=enq.phone,
-                    learner_id=enq.learner_id,
-                    instructor_id=None,
-                    linked_learner_ids=None,
-                )
-                core_db.add(new_user)
-                core_db.commit()
-                student_account = {
-                    "email": login_email,
-                    "username": login_email,
-                    "password": temp_password,
-                    "learnerId": enq.learner_id,
-                    "created": True,
-                }
     except Exception:
-        # Never block trial booking in standalone mode where core_users isn't mounted
-        student_account = None
+        # Standalone office tests without core auth DB mounted
+        return None
 
-    return {"enquiry": enquiry_to_out(db, enq), "booking": booking, "studentAccount": student_account}
+    is_prod = os.getenv("APP_ENV", "development").strip().lower() == "production"
+    first_name = re.sub(r"[^a-z0-9]", "", (student_name or "student").strip().split()[0].lower()) or "student"
+    login_email = (email or "").strip().lower() or f"{first_name}.{learner_id.lower()}@firstgear.in"
+
+    with CoreSessionLocal() as core_db:
+        existing_for_learner = core_db.query(CoreUser).filter(CoreUser.learner_id == learner_id).first()
+        if existing_for_learner:
+            return {
+                "email": existing_for_learner.email,
+                "username": existing_for_learner.email,
+                "learnerId": learner_id,
+                "created": False,
+                "temporaryPassword": None,
+            }
+
+        existing_by_email = core_db.query(CoreUser).filter(CoreUser.email == login_email).first()
+        if existing_by_email:
+            raise OfficeError(
+                409,
+                "EMAIL_ALREADY_IN_USE",
+                f"Email '{login_email}' is already registered to another user account.",
+            )
+
+        temp_password = secrets.token_urlsafe(10) if is_prod else "1234"
+        new_user = CoreUser(
+            id=f"U-{learner_id}",
+            email=login_email,
+            name=student_name.strip(),
+            role="learner",
+            password_hash=hash_password(temp_password),
+            phone=phone,
+            learner_id=learner_id,
+            instructor_id=None,
+            linked_learner_ids=None,
+        )
+        core_db.add(new_user)
+        core_db.commit()
+        return {
+            "email": login_email,
+            "username": login_email,
+            "learnerId": learner_id,
+            "created": True,
+            "temporaryPassword": temp_password,
+            "demoMode": not is_prod,
+        }
 
 
 @router.post("/enquiries/{enquiry_id}/convert", response_model=EnrollmentOut, status_code=201)
@@ -566,6 +597,14 @@ def convert_enquiry_to_enrollment(
     ))
     db.commit()
     db.refresh(enr)
+    learner = db.get(Learner, enr.learner_id)
+    if learner:
+        _ensure_student_account(
+            learner_id=learner.id,
+            student_name=learner.name,
+            email=learner.email,
+            phone=learner.phone,
+        )
     return enrollment_to_out(enr)
 
 
@@ -880,6 +919,14 @@ def create_enrollment(
     )
     db.commit()
     db.refresh(enr)
+    learner = db.get(Learner, enr.learner_id)
+    if learner:
+        _ensure_student_account(
+            learner_id=learner.id,
+            student_name=learner.name,
+            email=learner.email,
+            phone=learner.phone,
+        )
     return enrollment_to_out(enr)
 
 
