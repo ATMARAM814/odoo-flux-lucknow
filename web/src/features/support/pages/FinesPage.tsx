@@ -166,12 +166,17 @@ export function FinesPage() {
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatPaise(f.amountPaise)}</td>
                     <td className="px-4 py-3 text-center">
                       <div className="flex flex-col items-center gap-1.5">
-                        <Badge tone={f.status === 'paid' ? 'emerald' : f.status === 'disputed' ? 'amber' : 'rose'}>{f.status}</Badge>
-                        {canManageStatus && f.status === 'unpaid' && (
-                          <div className="flex flex-wrap justify-center gap-1">
-                            <Button size="sm" variant="outline" onClick={() => updateStatus(f.id, 'paid')}>Mark Paid</Button>
-                            <Button size="sm" variant="ghost" onClick={() => updateStatus(f.id, 'disputed')}>Dispute</Button>
-                          </div>
+                        <Badge tone={f.status === 'paid' ? 'emerald' : 'rose'}>
+                          {f.status === 'paid' ? 'Paid' : 'Unpaid'}
+                        </Badge>
+                        {canManageStatus && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => updateStatus(f.id, f.status === 'paid' ? 'unpaid' : 'paid')}
+                          >
+                            {f.status === 'paid' ? 'Mark Unpaid' : 'Mark Paid'}
+                          </Button>
                         )}
                       </div>
                     </td>
