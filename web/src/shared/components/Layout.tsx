@@ -99,12 +99,13 @@ export function Layout({
     {
       label: 'Admin Dashboard',
       items: [
-        { to: '/admin/dashboard', label: 'Trends & Overview', icon: <TrendingUp className="h-4 w-4" />, roles: ['admin'] },
-        { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/office/reports', label: 'Owner Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/alerts', label: 'Alerts & Issues', icon: <Bell className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/users', label: 'Staff & Users', icon: <Users className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/reports', label: 'Financial & Ops Reports', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin'] },
         { to: '/office/payroll', label: 'Staff & Instructor Payroll', icon: <Wallet className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/support/fleet', label: 'Fleet Overview', icon: <Car className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/support/licences', label: 'Licence Overview', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/settings', label: 'Settings & Audit Log', icon: <Settings className="h-4 w-4" />, roles: ['admin'] },
       ],
     },
@@ -122,7 +123,7 @@ export function Layout({
     {
       label: 'Licences & Testing',
       items: [
-        { to: '/support/licences', label: 'Licence Management', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/support/licences', label: 'Licence Management', icon: <FileCheck2 className="h-4 w-4" />, roles: ['staff', 'parent'] },
         { to: '/support/mock-test', label: 'Mock Tests & Readiness', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['staff'] },
         { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['instructor', 'parent'] },
         { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
