@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, CreditCard, Printer, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../../shared/auth';
 import { formatINR, formatShortDate, labelize, studentApi } from '../studentApi';
@@ -34,6 +35,7 @@ function loadRazorpayScript(): Promise<boolean> {
 
 export function StudentPaymentsPage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const learnerId = user?.learnerId || '';
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [balance, setBalance] = useState<StudentBalance | null>(null);
@@ -44,13 +46,31 @@ export function StudentPaymentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const autoOpenedRef = useRef(false);
 
   const load = () => {
     if (!learnerId) return;
     setLoading(true);
     Promise.allSettled([studentApi.getInvoices(learnerId), studentApi.getBalance(learnerId)]).then(
       ([inv, bal]) => {
-        if (inv.status === 'fulfilled') setInvoices(inv.value);
+        if (inv.status === 'fulfilled') {
+          setInvoices(inv.value);
+          // Auto-open Razorpay modal once when redirected from Explore Courses
+          const enrId = searchParams.get('enrollmentId');
+          const plan = searchParams.get('plan');
+          if (enrId && !autoOpenedRef.current) {
+            const match = inv.value.find((i) => i.enrollmentId === enrId && i.duePaise > 0);
+            if (match) {
+              autoOpenedRef.current = true;
+              const inst1 = Math.floor(match.totalPaise / 2);
+              const suggestedPaise =
+                plan === 'half_split' && match.paidPaise === 0 ? inst1 : match.duePaise;
+              setPayTarget(match);
+              setPayAmount(String((suggestedPaise / 100).toFixed(2).replace(/\.00$/, '')));
+              setSearchParams({}, { replace: true });
+            }
+          }
+        }
         if (bal.status === 'fulfilled') setBalance(bal.value);
         setLoading(false);
       },
@@ -238,9 +258,23 @@ export function StudentPaymentsPage() {
                     {formatINR(inv.duePaise)}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-navy-800 dark:text-slate-200">
-                      {labelize(inv.status)}
-                    </span>
+                    <div className="space-y-1 min-w-[95px]">
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        inv.status === 'paid'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : inv.status === 'partial'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-slate-100 text-slate-700 dark:bg-navy-800 dark:text-slate-200'
+                      }`}>
+                        {inv.status === 'partial' ? 'Partially Paid' : labelize(inv.status)}
+                      </span>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-navy-800 overflow-hidden">
+                        <div
+                          className="h-full bg-teal-600 transition-all"
+                          style={{ width: `${inv.totalPaise > 0 ? Math.min(100, Math.round((inv.paidPaise / inv.totalPaise) * 100)) : 0}%` }}
+                        />
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2">
@@ -252,9 +286,10 @@ export function StudentPaymentsPage() {
                             setError(null);
                             setNotice(null);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+                          className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700 whitespace-nowrap"
                         >
-                          <CreditCard className="h-3.5 w-3.5" /> Pay Now
+                          <CreditCard className="h-3.5 w-3.5" />
+                          {inv.status === 'partial' ? 'Pay Remaining Amount' : 'Pay Now'}
                         </button>
                       )}
                       <button
