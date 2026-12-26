@@ -5,7 +5,7 @@ import { useAuth } from './shared/auth';
 import { Layout } from './shared/components/Layout';
 import { LoginPage } from './shared/components/LoginPage';
 import { LoadingState } from './shared/components/ui';
-import { OfficePlaceholder } from './features/office/OfficePlaceholder';
+import { OfficeApp } from './features/office/OfficeApp';
 import { OperationsPlaceholder } from './features/operations/OperationsPlaceholder';
 import { FleetPage } from './features/support/pages/FleetPage';
 import { DocumentsPage } from './features/support/pages/DocumentsPage';
@@ -62,7 +62,7 @@ export default function App() {
         <Route path="/support/mock-test" element={<MockTestPage />} />
         <Route path="/support/readiness" element={<ReadinessPage />} />
         <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
-        <Route path="/office/*" element={<OfficePlaceholder />} />
+        <Route path="/office/*" element={<OfficeApp embedded />} />
         <Route path="/operations/*" element={<OperationsPlaceholder />} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>

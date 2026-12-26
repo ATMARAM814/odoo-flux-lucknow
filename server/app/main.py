@@ -36,6 +36,12 @@ app = FastAPI(
 
 register_exception_handlers(app)
 
+try:
+    from server.features.office.errors import install_error_handlers as _install_office_errors
+    _install_office_errors(app)
+except Exception:
+    pass
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -57,6 +63,10 @@ def health_check():
 
 
 app.include_router(auth_router, prefix="/api/v1")
-app.include_router(office_router, prefix="/api/v1")
+try:
+    from server.features.office.router import router as _real_office_router
+    app.include_router(_real_office_router)
+except Exception:
+    app.include_router(office_router, prefix="/api/v1")
 app.include_router(operations_router, prefix="/api/v1")
 app.include_router(support_router, prefix="/api/v1")

@@ -33,7 +33,7 @@ const NAV_ITEMS: { key: ViewKey; label: string; icon: React.ComponentType<any> }
   { key: "payroll", label: "Instructor Payroll", icon: Wallet },
 ];
 
-export function OfficeApp() {
+export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
   const [view, setView] = useState<ViewKey>("reports");
   const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
   const [demoUsers, setDemoUsers] = useState<DemoUser[]>([]);
@@ -74,6 +74,67 @@ export function OfficeApp() {
   const title = selectedLearnerId
     ? `Student Profile — ${selectedLearnerId}`
     : NAV_ITEMS.find((i) => i.key === view)?.label || "Office";
+
+  if (embedded) {
+    return (
+      <div style={{ background: "var(--fg-bg)", borderRadius: 12, padding: 4 }}>
+        <div className="fg-card" style={{ padding: "12px 16px", marginBottom: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {NAV_ITEMS.map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  className={`fg-btn fg-btn-sm ${view === key ? "fg-btn-primary" : ""}`}
+                  onClick={() => navClick(key)}
+                >
+                  <Icon size={14} />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="fg-role-switch">
+              <span style={{ fontSize: 12, color: "var(--fg-muted)" }}>Office Role:</span>
+              <select
+                className="fg-select"
+                style={{ width: 210, padding: "5px 8px", fontSize: 12.5 }}
+                value={activeUserId}
+                onChange={(e) => handleSwitchUser(e.target.value)}
+              >
+                {demoUsers.length === 0 ? (
+                  <option value="U_ADMIN">Atharv (Owner / Admin)</option>
+                ) : (
+                  demoUsers.map((u) => (
+                    <option key={u.userId} value={u.userId}>
+                      {u.displayName} [{u.role}]
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div key={`${activeUserId}-${view}-${selectedLearnerId || ""}`}>
+          {view === "enquiries" && <EnquiriesPage onOpenLearner={openLearner} />}
+          {view === "students" &&
+            (selectedLearnerId ? (
+              <StudentProfilePage
+                learnerId={selectedLearnerId}
+                onBack={() => setSelectedLearnerId(null)}
+                onOpenBilling={() => navClick("billing")}
+              />
+            ) : (
+              <StudentsPage onSelect={openLearner} />
+            ))}
+          {view === "courses" && <CoursesPage />}
+          {view === "enrollments" && <EnrollmentsPage onOpenLearner={openLearner} />}
+          {view === "billing" && <BillingPage />}
+          {view === "payroll" && <PayrollPage />}
+          {view === "reports" && <ReportsPage onOpenLearner={openLearner} />}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fg-shell">

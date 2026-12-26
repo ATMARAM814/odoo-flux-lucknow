@@ -27,7 +27,7 @@ export function BarChart({ items, emptyText = "No data in selected period." }: {
                 style={{
                   width: `${pct}%`,
                   height: "100%",
-                  background: item.color || "#ea580c",
+                  background: item.color || "#0a8081",
                   borderRadius: 99,
                   transition: "width 0.3s ease",
                 }}
