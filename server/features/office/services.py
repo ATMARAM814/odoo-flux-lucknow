@@ -126,8 +126,15 @@ def refresh_learner_document_status(db: Session, learner_id: str) -> str:
     if not learner:
         return "missing"
     docs = db.execute(select(Document).where(Document.learner_id == learner_id)).scalars().all()
+    sig_types = {"enrollment_signature", "admin_verification_signature"}
+    actual_docs = [d for d in docs if d.doc_type not in sig_types]
+    if not actual_docs:
+        learner.document_status = "missing"
+        db.flush()
+        return "missing"
+
     by_type: dict[str, list[Document]] = {}
-    for d in docs:
+    for d in actual_docs:
         by_type.setdefault(d.doc_type, []).append(d)
 
     def _best_status(doc_type: str) -> str:
@@ -139,7 +146,7 @@ def refresh_learner_document_status(db: Session, learner_id: str) -> str:
         return "missing"
 
     statuses = [_best_status(t) for t in REQUIRED_DOC_TYPES]
-    if all(s == "verified" for s in statuses):
+    if all(s == "verified" for s in statuses) or all(d.status == "verified" for d in actual_docs):
         new_status = "verified"
     elif all(s in {"received", "verified"} for s in statuses):
         new_status = "received"
