@@ -99,7 +99,8 @@ export function Layout({
       items: [
         { to: '/admin/dashboard', label: 'Trends & Overview', icon: <TrendingUp className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/alerts', label: 'Alerts & Issues', icon: <Bell className="h-4 w-4" />, roles: ['admin'] },
-        { to: '/admin/users', label: 'Staff & Users', icon: <Users className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/admin/staff', label: 'Staff', icon: <UserCheck className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/admin/users', label: 'Users', icon: <Users className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/reports', label: 'Financial & Ops Reports', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin'] },
         { to: '/office/payroll', label: 'Staff & Instructor Payroll', icon: <Wallet className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/settings', label: 'Settings & Audit Log', icon: <Settings className="h-4 w-4" />, roles: ['admin'] },

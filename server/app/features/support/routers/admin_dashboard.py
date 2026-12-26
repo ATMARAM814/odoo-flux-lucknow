@@ -328,13 +328,65 @@ def get_admin_overview(
     }
 
 
-# --- Section 3: Staff & User Management (real Supabase core_users CRUD) ---
+STAFF_ROLES = {"admin", "staff", "instructor"}
+USER_ROLES = {"learner", "parent"}
+
+
+# --- Section 3: Separate Staff & User Management (real Supabase core_users CRUD) ---
 @router.get("/users")
 def list_admin_users(
     db: Session = Depends(get_db),
     _user: CurrentUser = Depends(require_roles("admin")),
 ):
     users = db.query(User).order_by(User.role, User.name).all()
+    learners = _safe_rows(db, "SELECT id, name FROM office_learners")
+    learner_names = {l["id"]: (l.get("name") or l["id"]) for l in learners}
+    parent_links = _safe_rows(db, "SELECT parent_user_id, learner_id, parent_name, relation FROM office_parent_links")
+
+    user_by_id = {u.id: u for u in users}
+    learners_by_parent: dict[str, list[dict]] = defaultdict(list)
+    parents_by_learner: dict[str, list[dict]] = defaultdict(list)
+
+    seen_pl: set[tuple[str, str]] = set()
+    for pl in parent_links:
+        pid = pl.get("parent_user_id")
+        lid = pl.get("learner_id")
+        if not pid or not lid or (pid, lid) in seen_pl:
+            continue
+        seen_pl.add((pid, lid))
+        pu = user_by_id.get(pid)
+        pname = (pu.name if pu else None) or pl.get("parent_name") or pid
+        learners_by_parent[pid].append({
+            "learnerId": lid,
+            "name": learner_names.get(lid, lid),
+            "relation": pl.get("relation"),
+        })
+        parents_by_learner[lid].append({
+            "parentId": pid,
+            "name": pname,
+            "email": pu.email if pu else None,
+            "relation": pl.get("relation"),
+        })
+
+    # Also include linked_learner_ids directly from core_users for any parent rows
+    for u in users:
+        if u.role == "parent" and u.linked_learner_list:
+            for lid in u.linked_learner_list:
+                if (u.id, lid) in seen_pl:
+                    continue
+                seen_pl.add((u.id, lid))
+                learners_by_parent[u.id].append({
+                    "learnerId": lid,
+                    "name": learner_names.get(lid, lid),
+                    "relation": None,
+                })
+                parents_by_learner[lid].append({
+                    "parentId": u.id,
+                    "name": u.name,
+                    "email": u.email,
+                    "relation": None,
+                })
+
     return [
         {
             "id": u.id,
@@ -344,6 +396,8 @@ def list_admin_users(
             "phone": u.phone,
             "learnerId": u.learner_id,
             "instructorId": u.instructor_id,
+            "linkedLearners": learners_by_parent.get(u.id, []) if u.role == "parent" else [],
+            "linkedParents": parents_by_learner.get(u.learner_id, []) if (u.role == "learner" and u.learner_id) else [],
             "createdAt": u.created_at.isoformat() if u.created_at else None,
         }
         for u in users
@@ -358,8 +412,8 @@ def create_admin_user(
 ):
     email = payload.email.strip().lower()
     role = payload.role.strip().lower()
-    if role not in ALLOWED_ROLES:
-        raise AppError(422, "INVALID_ROLE", f"Role must be one of: {', '.join(sorted(ALLOWED_ROLES))}")
+    if role not in STAFF_ROLES:
+        raise AppError(422, "INVALID_ROLE", "Admin can create only Staff roles: admin, staff, instructor. Students & Parents sign up on the Login page.")
     if len(payload.password) < 6:
         raise AppError(422, "WEAK_PASSWORD", "Password must be at least 6 characters")
     if db.query(User).filter(User.email == email).first():
@@ -372,7 +426,7 @@ def create_admin_user(
         role=role,
         password_hash=hash_password(payload.password),
         phone=payload.phone.strip() if payload.phone else None,
-        learner_id=payload.learner_id or (f"L-{uuid.uuid4().hex[:6].upper()}" if role == "learner" else None),
+        learner_id=None,
         instructor_id=payload.instructor_id,
     )
     db.add(u)
@@ -392,9 +446,11 @@ def update_admin_user(
     if not u:
         raise AppError(404, "USER_NOT_FOUND", f"User '{user_id}' not found")
     if payload.role is not None:
+        if u.role in USER_ROLES:
+            raise AppError(403, "ROLE_LOCKED", "Student and Parent user roles cannot be changed.")
         r = payload.role.strip().lower()
-        if r not in ALLOWED_ROLES:
-            raise AppError(422, "INVALID_ROLE", "Invalid role")
+        if r not in STAFF_ROLES:
+            raise AppError(422, "INVALID_ROLE", "Staff roles can only be changed between admin, staff, and instructor.")
         u.role = r
     if payload.name is not None:
         u.name = payload.name.strip()

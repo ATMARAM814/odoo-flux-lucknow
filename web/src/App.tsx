@@ -98,8 +98,12 @@ export default function App() {
             element={user.role === 'admin' ? <AdminDashboardPage activeTab="alerts" /> : <Navigate to={defaultRoute} replace />}
           />
           <Route
-            path="/admin/users"
+            path="/admin/staff"
             element={user.role === 'admin' ? <AdminDashboardPage activeTab="staff" /> : <Navigate to={defaultRoute} replace />}
+          />
+          <Route
+            path="/admin/users"
+            element={user.role === 'admin' ? <AdminDashboardPage activeTab="users" /> : <Navigate to={defaultRoute} replace />}
           />
           <Route
             path="/admin/reports"
