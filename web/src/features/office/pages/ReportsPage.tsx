@@ -69,7 +69,7 @@ interface OwnerSummary {
 type PeriodKey = 'today' | 'week' | 'month' | 'custom';
 
 export function ReportsPage({ onOpenLearner: _onOpenLearner }: { onOpenLearner?: (id: string) => void }) {
-  const [period, setPeriod] = useState<PeriodKey>('month');
+  const [period, setPeriod] = useState<PeriodKey>('today');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [data, setData] = useState<OwnerSummary | null>(null);
@@ -135,7 +135,13 @@ export function ReportsPage({ onOpenLearner: _onOpenLearner }: { onOpenLearner?:
                 key={key}
                 type="button"
                 className={`fg-btn fg-btn-sm ${period === key ? 'fg-btn-primary' : ''}`}
-                onClick={() => setPeriod(key)}
+                onClick={() => {
+                  setPeriod(key);
+                  if (key === 'custom' && data) {
+                    if (!fromDate) setFromDate(data.fromDate);
+                    if (!toDate) setToDate(data.toDate);
+                  }
+                }}
               >
                 {label}
               </button>
@@ -159,8 +165,8 @@ export function ReportsPage({ onOpenLearner: _onOpenLearner }: { onOpenLearner?:
                 <button
                   type="button"
                   className="fg-btn fg-btn-sm fg-btn-primary"
-                  disabled={!fromDate || !toDate}
-                  onClick={() => load('custom', fromDate, toDate)}
+                  disabled={!fromDate || !toDate || fromDate > toDate}
+                  onClick={() => load('custom', fromDate, toDate, true)}
                 >
                   Apply
                 </button>

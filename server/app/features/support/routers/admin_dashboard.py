@@ -760,7 +760,7 @@ def get_owner_summary(
             "count": vehicles_maint,
             "detail": f"{vehicles_maint} vehicle(s) currently in service/maintenance",
             "severity": "medium" if vehicles_maint > 0 else "ok",
-            "href": "/support/maintenance",
+            "href": "/admin/alerts",
         },
         {
             "key": "breakdowns",
@@ -768,7 +768,7 @@ def get_owner_summary(
             "count": active_breakdowns,
             "detail": f"{active_breakdowns} unresolved breakdown report(s)",
             "severity": "high" if active_breakdowns > 0 else "ok",
-            "href": "/support/breakdowns",
+            "href": "/admin/alerts",
         },
         {
             "key": "ll_expiry",
