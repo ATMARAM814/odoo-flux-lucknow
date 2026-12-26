@@ -1,15 +1,26 @@
 import React, { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
 import { officeApi } from "../api";
-import type { Course, Enrollment, Learner } from "../types";
+import type { Course, Enrollment, Invoice, Learner, OfficeSettings } from "../types";
 import { formatDate, formatINR, formatLabel } from "../utils";
 import { Modal } from "../components/Modal";
 import { StatusBadge } from "../components/StatusBadge";
+
+function computeFallbackGst(basePaise: number, gstRateBps: number, gstInclusive: boolean) {
+  if (gstRateBps <= 0) return { basePaise, gstPaise: 0, totalPaise: basePaise };
+  if (gstInclusive) {
+    const gstPaise = Math.round((basePaise * gstRateBps) / (10000 + gstRateBps));
+    return { basePaise: basePaise - gstPaise, gstPaise, totalPaise: basePaise };
+  }
+  const gstPaise = Math.round((basePaise * gstRateBps) / 10000);
+  return { basePaise, gstPaise, totalPaise: basePaise + gstPaise };
+}
 
 export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string) => void }) {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [learners, setLearners] = useState<Learner[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [settings, setSettings] = useState<OfficeSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -28,14 +39,18 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
     setLoading(true);
     setError(null);
     try {
-      const [eData, lData, cData] = await Promise.all([
+      const [eData, lData, cData, invData, sData] = await Promise.all([
         officeApi.listEnrollments(),
         officeApi.listLearners(),
         officeApi.listCourses(),
+        officeApi.listInvoices().catch(() => [] as Invoice[]),
+        officeApi.getSettings().catch(() => null),
       ]);
       setEnrollments(eData);
       setLearners(lData);
       setCourses(cData.filter((c) => c.isActive));
+      setInvoices(invData);
+      setSettings(sData);
       if (!form.learnerId && lData.length) {
         setForm((f) => ({ ...f, learnerId: lData[0].id }));
       }
@@ -94,7 +109,7 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
                   <th>Course Snapshot</th>
                   <th>Entitlement</th>
                   <th>Payment Plan</th>
-                  <th className="num">Price</th>
+                  <th className="num">Amount &amp; GST Calculation</th>
                   <th>Status</th>
                   <th>Enrolled On</th>
                 </tr>
@@ -102,6 +117,22 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
               <tbody>
                 {enrollments.map((e) => {
                   const learnerName = learners.find((l) => l.id === e.learnerId)?.name;
+                  const inv = invoices.find((i) => i.enrollmentId === e.id && i.status !== "void");
+                  const fallback = computeFallbackGst(
+                    e.pricePaise,
+                    settings?.gstRateBps ?? 1800,
+                    settings?.gstInclusive ?? false
+                  );
+                  const gstRatePct = inv
+                    ? (inv.gstRateBps / 100).toFixed(inv.gstRateBps % 100 === 0 ? 0 : 2)
+                    : ((settings?.gstRateBps ?? 1800) / 100).toFixed((settings?.gstRateBps ?? 1800) % 100 === 0 ? 0 : 2);
+                  const gstInclusive = inv ? inv.gstInclusive : (settings?.gstInclusive ?? false);
+                  const basePaise = inv ? inv.subtotalPaise : fallback.basePaise;
+                  const discountPaise = inv ? inv.discountPaise : 0;
+                  const gstPaise = inv ? inv.gstPaise : fallback.gstPaise;
+                  const govtFeePaise = inv ? inv.govtFeePaise : 0;
+                  const totalPaise = inv ? inv.totalPaise : fallback.totalPaise;
+
                   return (
                     <tr key={e.id}>
                       <td style={{ fontWeight: 700 }}>{e.id}</td>
@@ -119,7 +150,20 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
                       <td>{e.courseName} ({e.courseCode})</td>
                       <td>{e.includedLessons > 0 ? `${e.includedLessons} × ${e.durationMin} min` : `Pay/lesson (${e.durationMin} min)`}</td>
                       <td>{formatLabel(e.paymentPlan)}</td>
-                      <td className="num" style={{ fontWeight: 650 }}>{formatINR(e.pricePaise)}</td>
+                      <td className="num" style={{ minWidth: 190 }}>
+                        <div style={{ fontSize: 11.5, color: "var(--fg-muted)", lineHeight: 1.45 }}>
+                          <div>Base: {formatINR(basePaise)}</div>
+                          {discountPaise > 0 && <div>Discount: −{formatINR(discountPaise)}</div>}
+                          <div>
+                            GST {gstRatePct}% ({gstInclusive ? "incl." : "excl."}): {gstInclusive ? "" : "+"}
+                            {formatINR(gstPaise)}
+                          </div>
+                          {govtFeePaise > 0 && <div>Govt Fee: +{formatINR(govtFeePaise)}</div>}
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: 13.5, marginTop: 2, borderTop: "1px solid var(--fg-border)", paddingTop: 2 }}>
+                          Total: {formatINR(totalPaise)}
+                        </div>
+                      </td>
                       <td><StatusBadge value={e.status} /></td>
                       <td>{formatDate(e.enrolledOn)}</td>
                     </tr>
