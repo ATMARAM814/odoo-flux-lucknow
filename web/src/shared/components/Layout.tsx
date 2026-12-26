@@ -141,7 +141,7 @@ export function Layout({
       items: [
         { to: '/operations/my-dashboard', label: 'My Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['instructor'] },
         { to: '/operations/my-earnings', label: 'My Earnings & Payments', icon: <Wallet className="h-4 w-4" />, roles: ['instructor'] },
-        { to: '/operations/calendar', label: 'Timetable & Scheduler', icon: <CalendarDays className="h-4 w-4" />, roles: ['staff', 'instructor'] },
+        { to: '/operations/calendar', label: 'Scheduled Bookings', icon: <CalendarDays className="h-4 w-4" />, roles: ['staff', 'instructor'] },
         { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <Users className="h-4 w-4" />, roles: ['staff'] },
         { to: '/operations/instructor-log', label: 'Lesson Feedback', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['staff', 'instructor'] },
         { to: '/operations/parent', label: 'Parent Portal', icon: <UserCheck className="h-4 w-4" />, roles: ['parent'] },

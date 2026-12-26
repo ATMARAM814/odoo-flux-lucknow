@@ -120,9 +120,9 @@ export const TimetablePage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-navy-900 dark:text-white">Interactive Timetable &amp; Smart Scheduler</h2>
+          <h2 className="text-xl font-bold text-navy-900 dark:text-white">Scheduled Bookings</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Manage daily lesson schedules and prevent double bookings · 6:00 AM – 8:00 PM IST
+            View daily scheduled lessons and bookings · 6:00 AM – 8:00 PM IST
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -132,20 +132,6 @@ export const TimetablePage: React.FC = () => {
             onChange={(e) => setDate(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-navy-700 dark:bg-navy-900"
           />
-          <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 dark:border-navy-700 dark:bg-navy-900">
-            <button
-              onClick={() => setViewMode('daily')}
-              className={`rounded-md px-3 py-1 text-xs font-medium ${viewMode === 'daily' ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}
-            >
-              Scheduled Lessons
-            </button>
-            <button
-              onClick={() => setViewMode('slots')}
-              className={`rounded-md px-3 py-1 text-xs font-medium ${viewMode === 'slots' ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}
-            >
-              Find &amp; Book Slot
-            </button>
-          </div>
           <Button variant="secondary" size="sm" onClick={() => loadAll(date)}>
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
@@ -169,7 +155,7 @@ export const TimetablePage: React.FC = () => {
       {error && <Alert type="error" message={error} />}
       {notice && <Alert type="success" message={notice} />}
 
-      {viewMode === 'daily' ? (
+      {true ? (
         <Card className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <select
