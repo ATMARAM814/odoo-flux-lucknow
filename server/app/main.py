@@ -57,14 +57,12 @@ app = FastAPI(
 
 register_exception_handlers(app)
 
-
 @app.exception_handler(OfficeError)
 async def office_error_handler(_request: Request, exc: OfficeError):
     return JSONResponse(
         status_code=exc.status_code,
         content={"code": exc.code, "message": exc.message},
     )
-
 
 app.add_middleware(
     CORSMiddleware,

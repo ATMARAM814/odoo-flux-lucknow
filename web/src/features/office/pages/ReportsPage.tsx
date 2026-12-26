@@ -151,7 +151,7 @@ export function ReportsPage({ onOpenLearner }: { onOpenLearner: (id: string) => 
                   label: c.courseCode,
                   value: c.amountPaise,
                   displayValue: formatINR(c.amountPaise),
-                  color: "#ea580c",
+                  color: "#0a8081",
                 }))}
               />
             </div>
@@ -163,7 +163,7 @@ export function ReportsPage({ onOpenLearner }: { onOpenLearner: (id: string) => 
                   label: formatLabel(c.category),
                   value: c.amountPaise,
                   displayValue: formatINR(c.amountPaise),
-                  color: "#2563eb",
+                  color: "#1f365f",
                 }))}
               />
             </div>

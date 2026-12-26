@@ -62,7 +62,7 @@ export default function App() {
         <Route path="/support/mock-test" element={<MockTestPage />} />
         <Route path="/support/readiness" element={<ReadinessPage />} />
         <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
-        <Route path="/office/*" element={<OfficeApp />} />
+        <Route path="/office/*" element={<OfficeApp embedded />} />
         <Route path="/operations/*" element={<OperationsRouter />} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>
