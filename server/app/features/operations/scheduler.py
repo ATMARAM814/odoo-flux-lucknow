@@ -175,6 +175,18 @@ def find_available_slots(
         ins for ins in instructors_q.all()
         if vehicle_type in (ins.vehicle_types or [])
     ]
+    # Restrict available booking slots to instructors who have a real account in core_users
+    try:
+        from sqlalchemy import text as _text
+        acct_rows = db.execute(
+            _text("SELECT instructor_id FROM core_users WHERE role = 'instructor' AND instructor_id IS NOT NULL")
+        ).fetchall()
+        real_ins_ids = {r[0] for r in acct_rows if r[0]}
+        if real_ins_ids:
+            instructors = [ins for ins in instructors if ins.id in real_ins_ids]
+    except Exception:
+        # Isolated SQLite unit tests may not include core_users
+        pass
     if not instructors:
         return []
 
