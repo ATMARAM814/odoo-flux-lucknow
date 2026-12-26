@@ -11,7 +11,7 @@ export function LoginPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [role] = useState<'learner'>('learner');
+  const [role, setRole] = useState<'learner' | 'parent'>('learner');
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -105,7 +105,7 @@ export function LoginPage() {
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
               {mode === 'login'
                 ? 'Enter your account credentials to continue.'
-                : 'Self-register as a Student to explore courses, book a trial, and enroll online.'}
+                : 'Self-register as a Student or Parent account.'}
             </p>
           </div>
 
@@ -114,6 +114,30 @@ export function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === 'register' && (
               <>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Account Type
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([
+                      ['learner', 'Student'],
+                      ['parent', 'Parent'],
+                    ] as const).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setRole(val)}
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                          role === val
+                            ? 'border-teal-600 bg-teal-50 text-teal-700 dark:border-teal-500 dark:bg-teal-950/40 dark:text-teal-300'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <Input
                   label="Full Name"
                   type="text"

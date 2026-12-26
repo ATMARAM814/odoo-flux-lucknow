@@ -18,7 +18,7 @@ from app.core.security import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-SELF_REGISTER_ROLES = ("learner",)
+SELF_REGISTER_ROLES = ("learner", "parent")
 
 
 class LoginRequest(CamelModel):
@@ -82,7 +82,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if len(payload.password) < 6:
         raise AppError(422, "WEAK_PASSWORD", "Password must be at least 6 characters")
     if role not in SELF_REGISTER_ROLES:
-        raise AppError(403, "ROLE_NOT_ALLOWED", "Public self-registration is available for Student accounts only. Parent accounts are linked by office staff.")
+        raise AppError(403, "ROLE_NOT_ALLOWED", "Self-registration is available for Student and Parent accounts only.")
 
     if db.query(User).filter(User.email == email).first():
         raise AppError(409, "EMAIL_EXISTS", "An account with this email already exists")
@@ -95,67 +95,68 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         raise AppError(422, "INVALID_PHONE", "Please enter a valid 10-digit Indian mobile number")
 
     uid = f"U-{uuid.uuid4().hex[:8].upper()}"
-    learner_id = f"L-{uuid.uuid4().hex[:6].upper()}"
+    learner_id = f"L-{uuid.uuid4().hex[:6].upper()}" if role == "learner" else None
 
     # Auto-create shared Office Learner + Admissions CRM record using the permanent Learner ID
-    try:
-        from datetime import datetime, timedelta, timezone
-        from features.office.db import get_session_factory as get_office_session_factory
-        from features.office.models import Enquiry, EnquiryEvent, Learner
-        from features.office.services import generate_next_learner_id, new_id
+    if role == "learner":
+        try:
+            from datetime import datetime, timedelta, timezone
+            from features.office.db import get_session_factory as get_office_session_factory
+            from features.office.models import Enquiry, EnquiryEvent, Learner
+            from features.office.services import generate_next_learner_id, new_id
 
-        IST = timezone(timedelta(hours=5, minutes=30))
-        today_ist = datetime.now(IST).date()
+            IST = timezone(timedelta(hours=5, minutes=30))
+            today_ist = datetime.now(IST).date()
 
-        OfficeSession = get_office_session_factory()
-        with OfficeSession() as office_db:
-            learner_id = generate_next_learner_id(office_db)
-            office_db.add(
-                Learner(
-                    id=learner_id,
-                    name=name,
-                    phone=phone_digits or phone_clean or "0000000000",
-                    email=email,
-                    preferred_vehicle_type="car",
-                    has_ll=False,
-                    notes="Self-registered via Student Portal",
+            OfficeSession = get_office_session_factory()
+            with OfficeSession() as office_db:
+                learner_id = generate_next_learner_id(office_db)
+                office_db.add(
+                    Learner(
+                        id=learner_id,
+                        name=name,
+                        phone=phone_digits or phone_clean or "0000000000",
+                        email=email,
+                        preferred_vehicle_type="car",
+                        has_ll=False,
+                        notes="Self-registered via Student Portal",
+                    )
                 )
-            )
-            office_db.flush()
-            enq_id = new_id("ENQ")
-            office_db.add(
-                Enquiry(
-                    id=enq_id,
-                    learner_id=learner_id,
-                    source="walk_in",
-                    stage="new",
-                    student_name=name,
-                    phone=phone_digits or phone_clean or "0000000000",
-                    email=email,
-                    preferred_vehicle_type="car",
-                    has_ll=False,
-                    ll_status="None",
-                    trial_required=False,
-                    enquiry_date=today_ist,
-                    follow_up_date=today_ist,
-                    notes="Self-registered via Student Portal",
+                office_db.flush()
+                enq_id = new_id("ENQ")
+                office_db.add(
+                    Enquiry(
+                        id=enq_id,
+                        learner_id=learner_id,
+                        source="walk_in",
+                        stage="new",
+                        student_name=name,
+                        phone=phone_digits or phone_clean or "0000000000",
+                        email=email,
+                        preferred_vehicle_type="car",
+                        has_ll=False,
+                        ll_status="None",
+                        trial_required=False,
+                        enquiry_date=today_ist,
+                        follow_up_date=today_ist,
+                        notes="Self-registered via Student Portal",
+                    )
                 )
-            )
-            office_db.flush()
-            office_db.add(
-                EnquiryEvent(
-                    id=new_id("EV"),
-                    enquiry_id=enq_id,
-                    event_type="created",
-                    to_stage="new",
-                    note=f"Student self-registered online (Learner {learner_id})",
-                    actor_user_id=uid,
+                office_db.flush()
+                office_db.add(
+                    EnquiryEvent(
+                        id=new_id("EV"),
+                        enquiry_id=enq_id,
+                        event_type="created",
+                        to_stage="new",
+                        note=f"Student self-registered online (Learner {learner_id})",
+                        actor_user_id=uid,
+                    )
                 )
-            )
-            office_db.commit()
-    except Exception:
-        # Preserve registration in standalone core tests where office DB isn't initialized
-        pass
+                office_db.commit()
+        except Exception:
+            # Preserve registration in standalone core tests where office DB isn't initialized
+            pass
 
     user = User(
         id=uid,
@@ -171,26 +172,6 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
-
-    if role == "learner" and learner_id:
-        try:
-            from features.office.db import get_session_factory as get_office_session_factory
-            office_db = get_office_session_factory()()
-            try:
-                if not office_db.get(OfficeLearner, learner_id):
-                    office_db.add(OfficeLearner(
-                        id=learner_id,
-                        name=name,
-                        phone=(payload.phone or "").strip() or "0000000000",
-                        email=email,
-                        preferred_vehicle_type="car",
-                        document_status="pending",
-                    ))
-                    office_db.commit()
-            finally:
-                office_db.close()
-        except Exception:
-            pass
 
     token = create_access_token(user)
     return LoginResponse(
