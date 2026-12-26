@@ -182,7 +182,7 @@ export function LicencesPage() {
         </span>
       </div>
 
-      {data && user?.role !== 'learner' && (
+      {data && user?.role !== 'learner' && user?.role !== 'parent' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
           <StatCard label="Total Learners" value={data.summary.totalLearners} icon={<Users className="h-5 w-5" />} tone="navy" />
           <StatCard label="LL Issued" value={data.summary.llIssued} icon={<FileCheck2 className="h-5 w-5" />} tone="teal" />
@@ -191,7 +191,7 @@ export function LicencesPage() {
         </div>
       )}
 
-      {user?.role !== 'learner' && (
+      {user?.role !== 'learner' && user?.role !== 'parent' && (
         <div className="mb-4 max-w-xs">
           <Input
             label="Search Learner"
