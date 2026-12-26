@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { CreditCard, Printer, RefreshCw, Settings } from "lucide-react";
+import { CreditCard, Plus, Printer, RefreshCw, Settings } from "lucide-react";
 import { officeApi } from "../api";
-import type { Invoice, OfficeSettings } from "../types";
+import type { Invoice, Learner, OfficeSettings } from "../types";
 import { formatDate, formatINR, formatLabel, makeIdemKey } from "../utils";
 import { Modal } from "../components/Modal";
 import { StatusBadge } from "../components/StatusBadge";
 
 export function BillingPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [learners, setLearners] = useState<Learner[]>([]);
   const [settings, setSettings] = useState<OfficeSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -16,16 +17,33 @@ export function BillingPage() {
   const [payTarget, setPayTarget] = useState<Invoice | null>(null);
   const [printTarget, setPrintTarget] = useState<Invoice | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showNewInvoice, setShowNewInvoice] = useState(false);
 
   const [payForm, setPayForm] = useState({ amountRupees: "", method: "upi", reference: "", notes: "" });
   const [gstForm, setGstForm] = useState({ gstPercent: "18", gstInclusive: false, extraRupees: "450" });
+  const [invForm, setInvForm] = useState({
+    learnerId: "",
+    category: "extra_lesson",
+    description: "Extra Driving Lesson (45 min)",
+    amountRupees: "450",
+    govtFeeRupees: "0",
+    notes: "",
+  });
 
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [invData, setData] = await Promise.all([officeApi.listInvoices(), officeApi.getSettings().catch(() => null)]);
+      const [invData, setData, learnerData] = await Promise.all([
+        officeApi.listInvoices(),
+        officeApi.getSettings().catch(() => null),
+        officeApi.listLearners().catch(() => []),
+      ]);
       setInvoices(invData);
+      setLearners(learnerData);
+      if (!invForm.learnerId && learnerData.length) {
+        setInvForm((f) => ({ ...f, learnerId: learnerData[0].id }));
+      }
       if (setData) {
         setSettings(setData);
         setGstForm({
@@ -100,6 +118,42 @@ export function BillingPage() {
     }
   };
 
+  const handleCreateInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      const items: any[] = [
+        {
+          category: invForm.category,
+          description: invForm.description.trim(),
+          quantity: 1,
+          unitPricePaise: Math.round(Number(invForm.amountRupees) * 100),
+        },
+      ];
+      const govtPaise = Math.round(Number(invForm.govtFeeRupees || 0) * 100);
+      if (govtPaise > 0) {
+        items.push({
+          category: "govt_fee",
+          description: "Government RTO Fee (Pass-through)",
+          quantity: 1,
+          unitPricePaise: govtPaise,
+          isGovtFee: true,
+          isTaxable: false,
+        });
+      }
+      const created = await officeApi.createInvoice({
+        learnerId: invForm.learnerId,
+        items,
+        notes: invForm.notes || null,
+      });
+      setShowNewInvoice(false);
+      setNotice(`Created invoice ${created.invoiceNumber} (${formatINR(created.totalPaise)}).`);
+      load();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   const totalBilled = invoices.reduce((s, i) => s + i.totalPaise, 0);
   const totalCollected = invoices.reduce((s, i) => s + i.paidPaise, 0);
   const totalDue = invoices.reduce((s, i) => s + i.duePaise, 0);
@@ -140,6 +194,9 @@ export function BillingPage() {
             )}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="fg-btn fg-btn-primary" onClick={() => setShowNewInvoice(true)}>
+              <Plus size={14} /> New Invoice
+            </button>
             <button className="fg-btn" onClick={handleSyncCharges}>
               <RefreshCw size={14} /> Sync Extra / Refresher Charges
             </button>
@@ -244,6 +301,50 @@ export function BillingPage() {
             <div className="fg-modal-foot">
               <button type="button" className="fg-btn" onClick={() => setPayTarget(null)}>Cancel</button>
               <button type="submit" className="fg-btn fg-btn-primary">Confirm Payment</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {showNewInvoice && (
+        <Modal title="Create Manual Invoice" onClose={() => setShowNewInvoice(false)} maxWidth={500}>
+          <form onSubmit={handleCreateInvoice}>
+            <div className="fg-form-grid">
+              <div className="fg-field">
+                <label>Learner *</label>
+                <select className="fg-select" required value={invForm.learnerId} onChange={(e) => setInvForm({ ...invForm, learnerId: e.target.value })}>
+                  {learners.map((l) => <option key={l.id} value={l.id}>{l.id} — {l.name}</option>)}
+                </select>
+              </div>
+              <div className="fg-field">
+                <label>Category</label>
+                <select className="fg-select" value={invForm.category} onChange={(e) => setInvForm({ ...invForm, category: e.target.value })}>
+                  <option value="extra_lesson">Extra Lesson</option>
+                  <option value="refresher">Refresher Lesson</option>
+                  <option value="licence_service">Licence Assistance Service</option>
+                  <option value="course">Course Fee</option>
+                </select>
+              </div>
+              <div className="fg-field">
+                <label>School Charge (₹)</label>
+                <input className="fg-input" type="number" step="0.01" min={0} required value={invForm.amountRupees} onChange={(e) => setInvForm({ ...invForm, amountRupees: e.target.value })} />
+              </div>
+              <div className="fg-field">
+                <label>Govt Pass-Through Fee (₹)</label>
+                <input className="fg-input" type="number" step="0.01" min={0} value={invForm.govtFeeRupees} onChange={(e) => setInvForm({ ...invForm, govtFeeRupees: e.target.value })} />
+              </div>
+            </div>
+            <div className="fg-field" style={{ marginTop: 12 }}>
+              <label>Description *</label>
+              <input className="fg-input" required value={invForm.description} onChange={(e) => setInvForm({ ...invForm, description: e.target.value })} />
+            </div>
+            <div className="fg-field" style={{ marginTop: 12 }}>
+              <label>Notes</label>
+              <input className="fg-input" value={invForm.notes} onChange={(e) => setInvForm({ ...invForm, notes: e.target.value })} />
+            </div>
+            <div className="fg-modal-foot">
+              <button type="button" className="fg-btn" onClick={() => setShowNewInvoice(false)}>Cancel</button>
+              <button type="submit" className="fg-btn fg-btn-primary">Create Invoice</button>
             </div>
           </form>
         </Modal>

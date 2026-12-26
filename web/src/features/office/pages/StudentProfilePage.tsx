@@ -282,7 +282,19 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
                         {d.signatureDataUrl ? (
                           <img src={d.signatureDataUrl} alt="Enrollment Signature" style={{ height: 36, border: "1px solid #e5e7eb", borderRadius: 4, background: "#fff" }} />
                         ) : d.hasFile ? (
-                          <span className="fg-badge fg-badge-info">Stored ({Math.round((d.sizeBytes || 0) / 1024)} KB)</span>
+                          <button
+                            className="fg-btn fg-btn-sm"
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await officeApi.downloadDocumentFile(d.id, d.fileName || d.title);
+                              } catch (err: any) {
+                                setError(err.message);
+                              }
+                            }}
+                          >
+                            Download ({Math.max(1, Math.round((d.sizeBytes || 0) / 1024))} KB)
+                          </button>
                         ) : (
                           <span className="fg-badge fg-badge-muted">Synthetic seed</span>
                         )}

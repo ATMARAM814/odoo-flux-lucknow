@@ -1,4 +1,8 @@
-"""Live HTTP adapters for Rutraj (operations) and Shantanu (learning/support).
+"""Live HTTP adapters for Rutraj (operations) and Shantanu (support).
+
+Aligned with the pushed team branches:
+- origin/feat/operations-v2 -> /api/v1/operations/* (instructors, lessons, bookings)
+- origin/feat/support-v2    -> /api/v1/support/*    (fleet-costs, summary, attempts, alerts)
 
 Used when MOCK_PEERS=false. Raises PeerAdapterError on failure rather than
 silently falling back to synthetic data.
@@ -16,9 +20,9 @@ from . import PeerAdapterError
 class LivePeerAdapter:
     source_name = "live"
 
-    def __init__(self, operations_base: str, learning_base: str, timeout: float = 5.0):
+    def __init__(self, operations_base: str, support_base: str, timeout: float = 5.0):
         self.operations_base = operations_base.rstrip("/")
-        self.learning_base = learning_base.rstrip("/")
+        self.support_base = support_base.rstrip("/")
         self.timeout = timeout
 
     def _get(self, url: str, params: Optional[dict[str, Any]] = None) -> Any:
@@ -39,6 +43,7 @@ class LivePeerAdapter:
         except Exception as exc:
             raise PeerAdapterError(f"Peer POST {url} failed: {exc}") from exc
 
+    # --- Operations (Rutraj: /api/v1/operations/*) ---
     def get_instructors(self) -> list[dict[str, Any]]:
         return self._get(f"{self.operations_base}/instructors")
 
@@ -66,16 +71,17 @@ class LivePeerAdapter:
     def request_trial_booking(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self._post(f"{self.operations_base}/bookings", payload)
 
+    # --- Support (Shantanu: /api/v1/support/*) ---
     def get_fleet_costs(self, from_date: date, to_date: date) -> list[dict[str, Any]]:
         params = {"from": from_date.isoformat(), "to": to_date.isoformat()}
-        return self._get(f"{self.operations_base}/fleet-costs", params=params)
+        return self._get(f"{self.support_base}/fleet-costs", params=params)
 
     def get_learning_summary(self, learner_id: str) -> dict[str, Any]:
-        return self._get(f"{self.learning_base}/summary/{learner_id}")
+        return self._get(f"{self.support_base}/summary/{learner_id}")
 
     def get_driving_attempts(self, from_date: date, to_date: date) -> list[dict[str, Any]]:
         params = {"from": from_date.isoformat(), "to": to_date.isoformat()}
-        return self._get(f"{self.learning_base}/attempts", params=params)
+        return self._get(f"{self.support_base}/attempts", params=params)
 
     def get_alerts(self, user_id: str) -> list[dict[str, Any]]:
-        return self._get(f"{self.learning_base}/alerts", params={"recipientUserId": user_id})
+        return self._get(f"{self.support_base}/alerts", params={"recipientUserId": user_id})

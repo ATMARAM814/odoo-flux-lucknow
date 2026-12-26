@@ -41,6 +41,6 @@ def get_peer_adapter() -> PeerAdapter:
     from .live_peers import LivePeerAdapter
     return LivePeerAdapter(
         operations_base=settings.operations_api_base,
-        learning_base=settings.learning_api_base,
+        support_base=settings.support_api_base,
         timeout=settings.peer_timeout_seconds,
     )

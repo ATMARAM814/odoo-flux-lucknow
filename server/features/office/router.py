@@ -137,6 +137,16 @@ def _resolve_date_range(period: str, from_date: Optional[date], to_date: Optiona
 
 
 # --- Health & Dev Session ---
+@router.get("/status")
+def office_status() -> dict[str, Any]:
+    return {
+        "module": "office",
+        "owner": "Atharv",
+        "status": "active",
+        "branch": "feat/office-v2",
+    }
+
+
 @router.get("/health")
 def health_check() -> dict[str, Any]:
     cfg = get_settings()

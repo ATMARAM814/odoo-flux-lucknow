@@ -115,6 +115,28 @@ export const officeApi = {
       method: "POST",
       body: JSON.stringify({ signatureDataUrl, signerName }),
     }),
+  downloadDocumentFile: async (docId: string, fileName: string) => {
+    const resp = await fetch(`/api/v1/office/documents/${docId}/file`, {
+      headers: { "X-User-Id": currentUserId },
+    });
+    if (!resp.ok) {
+      let msg = `Download failed (${resp.status})`;
+      try {
+        const err = await resp.json();
+        if (err?.message) msg = err.message;
+      } catch {
+        /* ignore */
+      }
+      throw new Error(msg);
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName || "document";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 
   // Billing & Payments
   listInvoices: (params: Record<string, string> = {}) => {

@@ -25,10 +25,19 @@ class OfficeSettings:
     )
     mock_peers: bool = field(default_factory=lambda: _env_bool("MOCK_PEERS", True))
     operations_api_base: str = field(
-        default_factory=lambda: os.getenv("OPERATIONS_API_BASE", "http://127.0.0.1:8000/api/v1/operations")
+        default_factory=lambda: os.getenv(
+            "OPERATIONS_API_URL",
+            os.getenv("OPERATIONS_API_BASE", "http://127.0.0.1:8000/api/v1/operations"),
+        )
     )
-    learning_api_base: str = field(
-        default_factory=lambda: os.getenv("LEARNING_API_BASE", "http://127.0.0.1:8000/api/v1/learning")
+    support_api_base: str = field(
+        default_factory=lambda: os.getenv(
+            "SUPPORT_API_URL",
+            os.getenv(
+                "SUPPORT_API_BASE",
+                os.getenv("LEARNING_API_BASE", "http://127.0.0.1:8000/api/v1/support"),
+            ),
+        )
     )
     upload_dir: Path = field(
         default_factory=lambda: Path(os.getenv("OFFICE_UPLOAD_DIR", "./office_uploads")).resolve()
