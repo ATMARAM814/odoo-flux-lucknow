@@ -19,7 +19,10 @@ export function StudentHistoryPage() {
       .finally(() => setLoading(false));
   }, [learnerId]);
 
-  const filtered = filter === 'all' ? lessons : lessons.filter((l) => l.status === filter);
+  const filtered =
+    filter === 'all'
+      ? lessons.filter((l) => l.status !== 'booked')
+      : lessons.filter((l) => l.status === filter);
 
   return (
     <div className="space-y-5">

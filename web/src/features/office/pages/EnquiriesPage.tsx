@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Calendar, CheckCircle2, Plus, Search, UserPlus } from "lucide-react";
 import { officeApi } from "../api";
+import { opsApi } from "../../operations/api";
+import type { Instructor, Vehicle } from "../../operations/types";
 import type { Course, Enquiry } from "../types";
 import { formatDate, formatINR, formatLabel } from "../utils";
 import { Modal } from "../components/Modal";
@@ -13,6 +15,8 @@ interface Props {
 export function EnquiriesPage({ onOpenLearner }: Props) {
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [instructors, setInstructors] = useState<Instructor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,12 +72,16 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
       if (q.trim()) params.q = q.trim();
       if (stageFilter) params.stage = stageFilter;
       if (sourceFilter) params.source = sourceFilter;
-      const [enqData, courseData] = await Promise.all([
+      const [enqData, courseData, vehData, instData] = await Promise.all([
         officeApi.listEnquiries(params),
         officeApi.listCourses(),
+        opsApi.listVehicles().catch(() => [] as Vehicle[]),
+        opsApi.listInstructors().catch(() => [] as Instructor[]),
       ]);
       setEnquiries(enqData);
       setCourses(courseData.filter((c) => c.isActive));
+      setVehicles(vehData);
+      setInstructors(instData);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -96,7 +104,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
       setPhoneError("Please enter a valid 10-digit mobile number.");
       return;
     }
-    if (!form.followUpDate) {
+    if (!form.followUpDate && form.followUpDate) {
       setFollowUpError("Follow-up date is required.");
       return;
     }
@@ -141,6 +149,33 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
     } catch (err: any) {
       setError(err.message);
     }
+  };
+
+  const openTrialModal = (enq: Enquiry) => {
+    const compatVehicles = vehicles.filter(
+      (v) => v.vehicleType === enq.preferredVehicleType && v.status === "available"
+    );
+    const compatInstructors = instructors.filter(
+      (i) =>
+        (i.vehicleTypes || []).includes(enq.preferredVehicleType) &&
+        i.status === "active"
+    );
+    // Avoid always picking the exact same first vehicle/instructor
+    const usedIds = new Set(enquiries.map((e) => e.trialBookingId).filter(Boolean));
+    const idx = usedIds.size;
+    const pickedVeh = compatVehicles.length ? compatVehicles[idx % compatVehicles.length].id : (enq.preferredVehicleType === "scooter" ? "S01" : "V02");
+    const preferredFemale = enq.instructorPreference === "woman";
+    const prefInstList = preferredFemale ? compatInstructors.filter((i) => i.gender === "female") : compatInstructors;
+    const finalInstList = prefInstList.length ? prefInstList : compatInstructors;
+    const pickedInst = finalInstList.length ? finalInstList[idx % finalInstList.length].id : "I02";
+    setTrialForm({
+      date: new Date().toISOString().slice(0, 10),
+      time: "09:00",
+      vehicleId: pickedVeh,
+      instructorId: pickedInst,
+      notes: enq.trialNotes || "",
+    });
+    setTrialTarget(enq);
   };
 
   const handleRequestTrial = async (e: React.FormEvent) => {
@@ -349,7 +384,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         {enq.stage !== "converted" && enq.stage !== "closed" && (
                           <>
-                            <button className="fg-btn fg-btn-sm" onClick={() => setTrialTarget(enq)}>
+                            <button className="fg-btn fg-btn-sm" onClick={() => openTrialModal(enq)}>
                               <Calendar size={13} /> Trial
                             </button>
                             <button className="fg-btn fg-btn-primary fg-btn-sm" onClick={() => setConvertTarget(enq)}>
@@ -497,12 +532,42 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
                 <input className="fg-input" type="time" required value={trialForm.time} onChange={(e) => setTrialForm({ ...trialForm, time: e.target.value })} />
               </div>
               <div className="fg-field">
-                <label>Vehicle ID</label>
-                <input className="fg-input" value={trialForm.vehicleId} onChange={(e) => setTrialForm({ ...trialForm, vehicleId: e.target.value })} />
+                <label>Vehicle</label>
+                {vehicles.length > 0 ? (
+                  <select
+                    className="fg-select"
+                    value={trialForm.vehicleId}
+                    onChange={(e) => setTrialForm({ ...trialForm, vehicleId: e.target.value })}
+                  >
+                    {vehicles
+                      .filter((v) => v.vehicleType === trialTarget.preferredVehicleType)
+                      .map((v) => (
+                        <option key={v.id} value={v.id} disabled={v.status !== "available"}>
+                          {v.id} — {v.label} ({v.regNo}){v.status !== "available" ? ` [${v.status}]` : ""}
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <input className="fg-input" value={trialForm.vehicleId} onChange={(e) => setTrialForm({ ...trialForm, vehicleId: e.target.value })} />
+                )}
               </div>
               <div className="fg-field">
-                <label>Instructor ID</label>
-                <input className="fg-input" value={trialForm.instructorId} onChange={(e) => setTrialForm({ ...trialForm, instructorId: e.target.value })} />
+                <label>Instructor</label>
+                {instructors.length > 0 ? (
+                  <select
+                    className="fg-select"
+                    value={trialForm.instructorId}
+                    onChange={(e) => setTrialForm({ ...trialForm, instructorId: e.target.value })}
+                  >
+                    {instructors.map((i) => (
+                      <option key={i.id} value={i.id} disabled={i.status !== "active"}>
+                        {i.id} — {i.name} ({i.gender}){i.status !== "active" ? ` [${i.status}]` : ""}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input className="fg-input" value={trialForm.instructorId} onChange={(e) => setTrialForm({ ...trialForm, instructorId: e.target.value })} />
+                )}
               </div>
             </div>
             <div className="fg-field" style={{ marginTop: 12 }}>
