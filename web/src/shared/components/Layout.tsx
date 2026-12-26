@@ -207,9 +207,11 @@ export function Layout({
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-navy-900 text-white border-r border-navy-800">
         <div className="flex h-16 items-center gap-2.5 border-b border-navy-800 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-600 text-white font-bold">
-            FG
-          </div>
+          <img
+            src="/firstgear-icon.png"
+            alt="FirstGear"
+            className="h-9 w-9 shrink-0 rounded-lg object-contain"
+          />
           <div>
             <p className="text-sm font-bold leading-tight">FirstGear</p>
             <p className="text-[11px] text-navy-300">Driving School ERP</p>
@@ -229,7 +231,11 @@ export function Layout({
           <aside className="relative z-50 flex w-64 flex-col bg-navy-900 text-white">
             <div className="flex h-16 items-center justify-between border-b border-navy-800 px-4">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 font-bold">FG</div>
+                <img
+                  src="/firstgear-icon.png"
+                  alt="FirstGear"
+                  className="h-8 w-8 shrink-0 rounded-lg object-contain"
+                />
                 <span className="font-bold">FirstGear</span>
               </div>
               <button onClick={() => setSidebarOpen(false)} className="p-1 text-navy-300 hover:text-white">

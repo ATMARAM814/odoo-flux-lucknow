@@ -72,9 +72,11 @@ export function LoginPage() {
     <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 dark:bg-navy-950">
       <div className="lg:w-1/2 bg-navy-900 text-white p-8 lg:p-16 flex flex-col justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-600 font-bold text-lg">
-            FG
-          </div>
+          <img
+            src="/firstgear-icon.png"
+            alt="FirstGear"
+            className="h-11 w-11 shrink-0 rounded-xl object-contain"
+          />
           <div>
             <p className="text-xl font-bold leading-tight">FirstGear</p>
             <p className="text-xs text-navy-300">Driving School Management System · Pune</p>
