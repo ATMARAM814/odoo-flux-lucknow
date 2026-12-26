@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, ShieldAlert } from 'lucide-react';
 import { apiRequest } from '../../../shared/api';
+import { useAuth } from '../../../shared/auth';
 import { formatDateTime, formatPaise } from '../../../shared/types';
 import { Badge, Button, Card, ErrorBanner, Input, LoadingState, Modal, PageHeader } from '../../../shared/components/ui';
 import { useToast } from '../../../shared/components/Toast';
@@ -23,7 +24,10 @@ interface TrafficFine {
 }
 
 export function FinesPage() {
+  const { user } = useAuth();
   const toast = useToast();
+  const canReport = user?.role === 'instructor';
+  const canManageStatus = user?.role === 'admin' || user?.role === 'staff';
   const [fines, setFines] = useState<TrafficFine[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -50,6 +54,10 @@ export function FinesPage() {
 
   useEffect(() => {
     load();
+    const timer = window.setInterval(() => {
+      apiRequest<TrafficFine[]>('/support/fines').then(setFines).catch(() => {});
+    }, 15000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -95,8 +103,12 @@ export function FinesPage() {
     <div>
       <PageHeader
         title="Traffic Fine Management"
-        subtitle="Track traffic challans and identify the recorded driver for each vehicle"
-        actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Record Fine</Button>}
+        subtitle={
+          canReport
+            ? 'Report traffic challans encountered during driving sessions'
+            : 'Traffic fines reported by instructors (synced in real time)'
+        }
+        actions={canReport ? <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Report Fine</Button> : undefined}
       />
 
       {error && <div className="mb-4"><ErrorBanner message={error} onRetry={load} /></div>}
@@ -145,7 +157,7 @@ export function FinesPage() {
                     <td className="px-4 py-3 text-center">
                       <div className="flex flex-col items-center gap-1.5">
                         <Badge tone={f.status === 'paid' ? 'emerald' : f.status === 'disputed' ? 'amber' : 'rose'}>{f.status}</Badge>
-                        {f.status === 'unpaid' && (
+                        {canManageStatus && f.status === 'unpaid' && (
                           <div className="flex flex-wrap justify-center gap-1">
                             <Button size="sm" variant="outline" onClick={() => updateStatus(f.id, 'paid')}>Mark Paid</Button>
                             <Button size="sm" variant="ghost" onClick={() => updateStatus(f.id, 'disputed')}>Dispute</Button>

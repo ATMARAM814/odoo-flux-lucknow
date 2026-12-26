@@ -62,7 +62,7 @@ def list_fines(
     vehicle_id: str | None = Query(default=None, alias="vehicleId"),
     needs_review: bool | None = Query(default=None, alias="needsManualReview"),
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff", "instructor")),
 ):
     q = db.query(TrafficFine)
     if vehicle_id:
@@ -76,7 +76,7 @@ def list_fines(
 def create_fine(
     payload: FineCreate,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+    _user: CurrentUser = Depends(require_roles("instructor")),
 ):
     if payload.amount_paise < 0:
         raise AppError(422, "INVALID_AMOUNT", "Fine amount cannot be negative")
