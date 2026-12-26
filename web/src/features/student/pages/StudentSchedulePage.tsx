@@ -25,8 +25,13 @@ export function StudentSchedulePage() {
     studentApi
       .getLessons(learnerId)
       .then((data) => {
+        const nowMs = Date.now();
         const upcoming = (Array.isArray(data) ? data : [])
-          .filter((l) => ['booked', 'needs_rebooking'].includes(l.status))
+          .filter((l) => {
+            if (!['booked', 'needs_rebooking'].includes(l.status)) return false;
+            const endMs = new Date(l.end || l.start).getTime();
+            return Number.isNaN(endMs) || endMs >= nowMs;
+          })
           .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
         setLessons(upcoming);
       })
