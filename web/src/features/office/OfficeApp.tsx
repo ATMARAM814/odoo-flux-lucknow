@@ -44,7 +44,7 @@ const SUBTITLES: Record<ViewKey, string> = {
   payroll: "Instructor payouts from completed actual teaching minutes",
 };
 
-const UNDER_DEV_VIEWS = new Set<ViewKey>(["reports", "enrollments", "billing", "payroll"]);
+const UNDER_DEV_VIEWS = new Set<ViewKey>();
 
 function UnderDevelopmentCard({ title }: { title: string }) {
   return (

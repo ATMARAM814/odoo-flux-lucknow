@@ -30,6 +30,15 @@ import { MockTestPage } from './features/support/pages/MockTestPage';
 import { ReadinessPage } from './features/support/pages/ReadinessPage';
 import { NotificationsPage } from './features/support/pages/NotificationsPage';
 
+function UnderDevPage({ title }: { title: string }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm dark:border-navy-800 dark:bg-navy-900">
+      <h2 className="text-lg font-semibold text-navy-900 dark:text-white">{title}</h2>
+      <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Under Development</p>
+    </div>
+  );
+}
+
 export default function App() {
   const { user, loading } = useAuth();
   const [unreadCount, setUnreadCount] = useState(0);
@@ -76,15 +85,15 @@ export default function App() {
         <Route path="/student/book" element={<StudentBookLessonPage />} />
         <Route path="/student/schedule" element={<StudentSchedulePage />} />
         <Route path="/student/history" element={<StudentHistoryPage />} />
-        <Route path="/student/progress" element={<StudentProgressPage />} />
-        <Route path="/student/mock-tests" element={<MockTestPage />} />
-        <Route path="/student/licence" element={<LicencesPage />} />
-        <Route path="/student/rto-tests" element={<RtoTestsPage />} />
-        <Route path="/student/documents" element={<StudentDocumentsPage />} />
-        <Route path="/student/payments" element={<StudentPaymentsPage />} />
-        <Route path="/student/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
-        <Route path="/student/support" element={<StudentSupportPage />} />
-        <Route path="/student/settings" element={<StudentSettingsPage />} />
+        <Route path="/student/progress" element={<UnderDevPage title="Driving Progress" />} />
+        <Route path="/student/mock-tests" element={<UnderDevPage title="Mock Tests" />} />
+        <Route path="/student/licence" element={<UnderDevPage title="Driving Licence" />} />
+        <Route path="/student/rto-tests" element={<UnderDevPage title="RTO Tests" />} />
+        <Route path="/student/documents" element={<UnderDevPage title="Documents" />} />
+        <Route path="/student/payments" element={<UnderDevPage title="Payments & Invoices" />} />
+        <Route path="/student/notifications" element={<UnderDevPage title="Notifications" />} />
+        <Route path="/student/support" element={<UnderDevPage title="Feedback & Support" />} />
+        <Route path="/student/settings" element={<UnderDevPage title="Settings" />} />
 
         {/* Support & Fleet */}
         <Route path="/support/fleet" element={<FleetPage />} />

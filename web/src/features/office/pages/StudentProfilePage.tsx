@@ -315,7 +315,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
           </div>
         )}
 
-        {false && tab === "documents" && (
+        {tab === "documents" && (
           <div>
             <div className="fg-grid-2" style={{ marginBottom: 20 }}>
               <form onSubmit={handleUpload} style={{ border: "1px solid var(--fg-border)", borderRadius: 10, padding: 14 }}>
@@ -420,18 +420,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
           </div>
         )}
 
-        {["documents", "enrollment", "lessons", "learning", "account", "activity"].includes(tab) ? (
-          <div style={{ textAlign: "center", padding: "56px 24px" }}>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: "#0f1b30" }}>
-              {({ documents: "Documents & Signature", enrollment: "Enrollments", lessons: "Lesson History", learning: "Progress & Licence", account: "Account", activity: "Activity" } as Record<string, string>)[tab]}
-            </h3>
-            <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#64748b" }}>
-              Under Development
-            </p>
-          </div>
-        ) : null}
-
-        {false && tab === "enrollment" && (
+        {tab === "enrollment" && (
           <div className="fg-table-wrap">
             <table className="fg-table">
               <thead>
@@ -469,7 +458,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
           </div>
         )}
 
-        {false && tab === "lessons" && (
+        {tab === "lessons" && (
           <div>
             <div style={{ fontSize: 12, color: "var(--fg-muted)", marginBottom: 10 }}>
               Read live from Operations API (source: <strong>{data?.peerSource}</strong>). Office never duplicates booking/remaining-lesson counters.
@@ -507,7 +496,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
           </div>
         )}
 
-        {false && tab === "learning" && (
+        {tab === "learning" && (
           <div>
             <div style={{ fontSize: 12, color: "var(--fg-muted)", marginBottom: 12 }}>
               Read live from Learning/Support API (source: <strong>{data?.peerSource}</strong>).
@@ -552,7 +541,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
           </div>
         )}
 
-        {false && tab === "account" && (
+        {tab === "account" && (
           <div>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
               <button className="fg-btn fg-btn-primary fg-btn-sm" onClick={onOpenBilling}>Open Billing Module</button>
@@ -588,7 +577,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
           </div>
         )}
 
-        {false && tab === "activity" && (
+        {tab === "activity" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {enquiries.flatMap((enq) =>
               enq.events.map((ev) => ({ ...ev, enqId: enq.id }))
