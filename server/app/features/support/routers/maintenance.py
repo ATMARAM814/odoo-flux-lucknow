@@ -62,6 +62,7 @@ class MaintenanceUpdate(CamelModel):
     downtime_hours: float | None = None
     technician_name: str | None = None
     notes: str | None = None
+    completed_at: datetime | None = None
     restore_vehicle: bool = True
 
 
