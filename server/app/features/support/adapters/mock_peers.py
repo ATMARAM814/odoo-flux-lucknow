@@ -133,11 +133,68 @@ class MockOfficeAdapter:
             },
         }
 
+    def _db_learner(self, learner_id: str) -> dict | None:
+        try:
+            from sqlalchemy import select
+            from features.office.db import get_session_factory
+            from features.office.models import Learner as OfficeLearner, ParentLink
+            odb = get_session_factory()()
+            try:
+                l = odb.get(OfficeLearner, learner_id)
+                if not l:
+                    return None
+                parent_ids = list(odb.execute(
+                    select(ParentLink.parent_user_id).where(
+                        ParentLink.learner_id == l.id,
+                        ParentLink.verified.is_(True),
+                    )
+                ).scalars().all())
+                return {
+                    "id": l.id,
+                    "name": l.name,
+                    "phone": l.phone,
+                    "email": l.email,
+                    "pickup": l.pickup_location or "",
+                    "preference": l.instructor_preference or "any",
+                    "documentStatus": l.document_status,
+                    "documents": [],
+                    "hasLL": bool(l.has_ll),
+                    "linkedParentUserIds": parent_ids,
+                }
+            finally:
+                odb.close()
+        except Exception:
+            return None
+
     def get_learner(self, learner_id: str) -> dict | None:
-        return self.learners.get(learner_id)
+        base = self.learners.get(learner_id)
+        db_l = self._db_learner(learner_id)
+        if base and db_l:
+            merged = dict(base)
+            merged["linkedParentUserIds"] = list(dict.fromkeys((base.get("linkedParentUserIds") or []) + db_l["linkedParentUserIds"]))
+            return merged
+        return dict(base) if base else db_l
 
     def list_learners(self) -> list[dict]:
-        return list(self.learners.values())
+        by_id = {k: dict(v) for k, v in self.learners.items()}
+        try:
+            from features.office.db import get_session_factory
+            from features.office.models import Learner as OfficeLearner
+            odb = get_session_factory()()
+            try:
+                for l in odb.query(OfficeLearner).all():
+                    db_l = self._db_learner(l.id)
+                    if not db_l:
+                        continue
+                    if l.id in by_id:
+                        by_id[l.id]["linkedParentUserIds"] = list(dict.fromkeys((by_id[l.id].get("linkedParentUserIds") or []) + db_l["linkedParentUserIds"]))
+                    else:
+                        by_id[l.id] = db_l
+            finally:
+                odb.close()
+        except Exception:
+            pass
+        return list(by_id.values())
 
     def get_enrollments(self, learner_id: str) -> list[dict]:
         return [e for e in self.enrollments.values() if e["learnerId"] == learner_id]

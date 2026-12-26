@@ -245,6 +245,39 @@ class OfficeAdapter:
     def _use_integrated_office_db(self) -> bool:
         return not str(self.settings.database_url or "").startswith("sqlite")
 
+    def _db_learner_dict(self, learner_id: str) -> dict[str, Any] | None:
+        try:
+            from sqlalchemy import select
+            from features.office.db import get_session_factory
+            from features.office.models import Learner as OfficeLearner, ParentLink
+            odb = get_session_factory()()
+            try:
+                l = odb.get(OfficeLearner, learner_id)
+                if not l:
+                    return None
+                parent_ids = list(odb.execute(
+                    select(ParentLink.parent_user_id).where(
+                        ParentLink.learner_id == l.id,
+                        ParentLink.verified.is_(True),
+                    )
+                ).scalars().all())
+                return {
+                    "id": l.id,
+                    "name": l.name,
+                    "phone": l.phone,
+                    "email": l.email,
+                    "pickup": l.pickup_location or "",
+                    "pickupRequired": bool(l.pickup_location),
+                    "preference": {"preferredGender": l.instructor_preference, "preferredTime": l.preferred_time},
+                    "documentStatus": l.document_status,
+                    "hasLL": bool(l.has_ll),
+                    "linkedParentUserIds": parent_ids,
+                }
+            finally:
+                odb.close()
+        except Exception:
+            return None
+
     def get_learner(self, learner_id: str) -> dict[str, Any]:
         if self._use_integrated_office_db():
             try:
@@ -278,9 +311,17 @@ class OfficeAdapter:
                 pass
         if self.settings.mock_peers:
             learner = MOCK_LEARNERS.get(learner_id)
-            if not learner:
-                raise AppError(404, "LEARNER_NOT_FOUND", f"Learner '{learner_id}' not found in office module")
-            return dict(learner)
+            if learner:
+                out = dict(learner)
+                db_l = self._db_learner_dict(learner_id)
+                if db_l:
+                    merged_parents = list(dict.fromkeys((out.get("linkedParentUserIds") or []) + (db_l.get("linkedParentUserIds") or [])))
+                    out["linkedParentUserIds"] = merged_parents
+                return out
+            db_l = self._db_learner_dict(learner_id)
+            if db_l:
+                return db_l
+            raise AppError(404, "LEARNER_NOT_FOUND", f"Learner '{learner_id}' not found in office module")
         url = f"{self.settings.office_api_base_url}/learners/{learner_id}"
         return self._http_get(url)
 
@@ -288,11 +329,15 @@ class OfficeAdapter:
         if self._use_integrated_office_db():
             try:
                 from features.office.db import get_session_factory as get_office_session_factory
-                from features.office.models import Learner as OfficeLearner
+                from features.office.models import Learner as OfficeLearner, ParentLink
 
                 with get_office_session_factory()() as db:
                     rows = db.query(OfficeLearner).order_by(OfficeLearner.id.asc()).all()
                     if rows:
+                        all_links = db.query(ParentLink).filter(ParentLink.verified.is_(True)).all()
+                        links_by_learner: dict[str, list[str]] = {}
+                        for p in all_links:
+                            links_by_learner.setdefault(p.learner_id, []).append(p.parent_user_id)
                         return [
                             {
                                 "id": r.id,
@@ -304,13 +349,33 @@ class OfficeAdapter:
                                 "documentStatus": r.document_status,
                                 "hasLL": bool(r.has_ll),
                                 "hasDL": bool(r.has_dl),
+                                "linkedParentUserIds": links_by_learner.get(r.id, []),
                             }
                             for r in rows
                         ]
             except Exception:
                 pass
         if self.settings.mock_peers:
-            return [dict(v) for v in MOCK_LEARNERS.values()]
+            by_id: dict[str, dict[str, Any]] = {k: dict(v) for k, v in MOCK_LEARNERS.items()}
+            try:
+                from features.office.db import get_session_factory
+                from features.office.models import Learner as OfficeLearner
+                odb = get_session_factory()()
+                try:
+                    for l in odb.query(OfficeLearner).all():
+                        db_l = self._db_learner_dict(l.id)
+                        if not db_l:
+                            continue
+                        if l.id in by_id:
+                            merged = list(dict.fromkeys((by_id[l.id].get("linkedParentUserIds") or []) + db_l["linkedParentUserIds"]))
+                            by_id[l.id]["linkedParentUserIds"] = merged
+                        else:
+                            by_id[l.id] = db_l
+                finally:
+                    odb.close()
+            except Exception:
+                pass
+            return list(by_id.values())
         url = f"{self.settings.office_api_base_url}/learners"
         return self._http_get(url)
 
@@ -341,9 +406,31 @@ class OfficeAdapter:
                 pass
         if self.settings.mock_peers:
             enr = MOCK_ENROLLMENTS.get(enrollment_id)
-            if not enr:
-                raise AppError(404, "ENROLLMENT_NOT_FOUND", f"Enrollment '{enrollment_id}' not found")
-            return dict(enr)
+            if enr:
+                return dict(enr)
+            try:
+                from features.office.db import get_session_factory
+                from features.office.models import Enrollment as OfficeEnrollment
+                odb = get_session_factory()()
+                try:
+                    e = odb.get(OfficeEnrollment, enrollment_id)
+                    if e:
+                        return {
+                            "id": e.id,
+                            "learnerId": e.learner_id,
+                            "courseCode": e.course_code,
+                            "vehicleType": e.vehicle_type,
+                            "includedLessons": e.included_lessons,
+                            "durationMin": e.duration_min,
+                            "simulatorCount": e.simulator_count,
+                            "extraPricePaise": getattr(e, "extra_price_paise", None) or getattr(e, "extra_lesson_price_paise", 45000),
+                            "status": e.status,
+                        }
+                finally:
+                    odb.close()
+            except Exception:
+                pass
+            raise AppError(404, "ENROLLMENT_NOT_FOUND", f"Enrollment '{enrollment_id}' not found")
         url = f"{self.settings.office_api_base_url}/enrollments/{enrollment_id}"
         return self._http_get(url)
 
@@ -375,13 +462,42 @@ class OfficeAdapter:
             except Exception:
                 pass
         if self.settings.mock_peers:
-            return [dict(e) for e in MOCK_ENROLLMENTS.values() if e["learnerId"] == learner_id]
+            items = [dict(e) for e in MOCK_ENROLLMENTS.values() if e["learnerId"] == learner_id]
+            if items:
+                return items
+            try:
+                from features.office.db import get_session_factory
+                from features.office.models import Enrollment as OfficeEnrollment
+                odb = get_session_factory()()
+                try:
+                    rows = odb.query(OfficeEnrollment).filter(OfficeEnrollment.learner_id == learner_id).all()
+                    return [
+                        {
+                            "id": e.id,
+                            "learnerId": e.learner_id,
+                            "courseCode": e.course_code,
+                            "vehicleType": e.vehicle_type,
+                            "includedLessons": e.included_lessons,
+                            "durationMin": e.duration_min,
+                            "simulatorCount": e.simulator_count,
+                            "extraPricePaise": getattr(e, "extra_price_paise", None) or getattr(e, "extra_lesson_price_paise", 45000),
+                            "status": e.status,
+                        }
+                        for e in rows
+                    ]
+                finally:
+                    odb.close()
+            except Exception:
+                return []
         url = f"{self.settings.office_api_base_url}/enrollments?learnerId={learner_id}"
         return self._http_get(url)
 
     def is_parent_linked(self, parent_user_id: str, learner_id: str) -> bool:
-        learner = self.get_learner(learner_id)
-        return parent_user_id in (learner.get("linkedParentUserIds") or [])
+        try:
+            learner = self.get_learner(learner_id)
+            return parent_user_id in (learner.get("linkedParentUserIds") or [])
+        except AppError:
+            return False
 
     def get_linked_learners_for_parent(self, parent_user_id: str) -> list[dict[str, Any]]:
         learners = self.list_learners()
