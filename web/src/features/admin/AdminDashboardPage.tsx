@@ -194,7 +194,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
           instructorId: userForm.role === 'instructor' && userForm.instructorId.trim() ? userForm.instructorId.trim() : null,
         }),
       });
-      toast.push('Account created in Supabase', 'success');
+      toast.push('Account created successfully', 'success');
       setUserModalOpen(false);
       setUserForm({ name: '', email: '', password: '', role: 'staff', phone: '', instructorId: '' });
       load();
@@ -283,7 +283,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
 
       {error && <div className="mb-4"><ErrorBanner message={error} onRetry={load} /></div>}
       {loading || !data ? (
-        <LoadingState label="Loading live school analytics from Supabase..." />
+        <LoadingState label="Loading school analytics..." />
       ) : (
         <>
           {/* 1. TRENDS & OVERVIEW */}

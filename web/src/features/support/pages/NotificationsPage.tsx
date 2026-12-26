@@ -95,7 +95,7 @@ export function NotificationsPage({ onUnreadChange }: { onUnreadChange?: () => v
                   </div>
                   <h3 className="text-sm font-semibold text-navy-900 dark:text-white">{n.title}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-300">{n.message}</p>
-                  <p className="text-[11px] text-slate-400">Due: {formatDateTime(n.dueAt)} · Key: <code>{n.dedupeKey}</code></p>
+                  <p className="text-[11px] text-slate-400">Due: {formatDateTime(n.dueAt)}</p>
                 </div>
                 {!n.isRead && (
                   <Button size="sm" variant="outline" onClick={() => markRead(n.id)}>

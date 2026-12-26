@@ -95,7 +95,7 @@ export function FinesPage() {
     <div>
       <PageHeader
         title="Traffic Fine Management"
-        subtitle="Automatic driver lookup against recorded Operations driving logs · Ambiguous cases flagged for manual review"
+        subtitle="Track traffic challans and identify the recorded driver for each vehicle"
         actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Record Fine</Button>}
       />
 

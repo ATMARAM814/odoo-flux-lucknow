@@ -289,7 +289,7 @@ export function StudentExploreCoursesPage() {
             )}
 
             <p className="mt-3 text-[11px] text-slate-500">
-              Your course price and lesson entitlement are locked as an immutable snapshot. Applicable GST is calculated automatically on your invoice. You can pay via <strong>Razorpay Test Mode</strong> on the next screen.
+              Your course price and lesson count are locked at the time of enrollment. Applicable GST is calculated automatically on your invoice. You can pay securely via <strong>Razorpay Test Mode</strong> on the next screen.
             </p>
 
             <div className="mt-5 flex justify-end gap-2">

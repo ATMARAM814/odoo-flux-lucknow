@@ -66,7 +66,7 @@ export const DisruptionsPage: React.FC = () => {
       <div>
         <h2 className="text-xl font-bold text-navy-900 dark:text-white">Intelligent Disruption Management</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Automatic idempotent reassignment for breakdowns &amp; sick instructors • Zero learner credit penalty
+          Automatic lesson reassignment for vehicle breakdowns &amp; instructor leave • No lesson credit deducted
         </p>
       </div>
 

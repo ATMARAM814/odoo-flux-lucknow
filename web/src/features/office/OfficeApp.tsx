@@ -38,7 +38,7 @@ const SUBTITLES: Record<ViewKey, string> = {
   enquiries: "Manage phone, walk-in, and WhatsApp leads through enrollment",
   students: "Search student profiles, verify documents, signatures, and parent links",
   courses: "Manage the four driving school courses and extra lesson pricing",
-  enrollments: "Create enrollments with immutable course price snapshots",
+  enrollments: "View active student course enrollments and lesson entitlements",
   billing: "Invoices, GST, government pass-through fees, payments, and charge sync",
   payroll: "Instructor payouts from completed actual teaching minutes",
 };
