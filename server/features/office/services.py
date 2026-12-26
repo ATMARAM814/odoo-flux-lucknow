@@ -354,10 +354,25 @@ def document_to_out(doc: Document) -> DocumentOut:
     )
 
 
-def invoice_to_out(db: Session, inv: Invoice) -> InvoiceOut:
-    learner = db.get(Learner, inv.learner_id)
-    items = db.execute(select(InvoiceItem).where(InvoiceItem.invoice_id == inv.id).order_by(InvoiceItem.created_at)).scalars().all()
-    payments = db.execute(select(Payment).where(Payment.invoice_id == inv.id).order_by(Payment.received_at)).scalars().all()
+def invoice_to_out(
+    db: Session,
+    inv: Invoice,
+    *,
+    learner_map: Optional[dict[str, Learner]] = None,
+    items_override: Optional[list[InvoiceItem]] = None,
+    payments_override: Optional[list[Payment]] = None,
+) -> InvoiceOut:
+    learner = learner_map.get(inv.learner_id) if learner_map is not None else db.get(Learner, inv.learner_id)
+    items = (
+        items_override
+        if items_override is not None
+        else db.execute(select(InvoiceItem).where(InvoiceItem.invoice_id == inv.id).order_by(InvoiceItem.created_at)).scalars().all()
+    )
+    payments = (
+        payments_override
+        if payments_override is not None
+        else db.execute(select(Payment).where(Payment.invoice_id == inv.id).order_by(Payment.received_at)).scalars().all()
+    )
     return InvoiceOut(
         id=inv.id,
         invoice_number=inv.invoice_number,
