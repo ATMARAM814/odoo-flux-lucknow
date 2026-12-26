@@ -476,6 +476,29 @@ def create_enrollment_with_snapshot(
     db.add(enr)
     db.flush()
 
+    # Keep Enquiries table in sync when enrolled directly from the Enrollments page
+    if source_enquiry_id is None:
+        open_enq = db.execute(
+            select(Enquiry)
+            .where(Enquiry.learner_id == learner.id, Enquiry.stage != "converted")
+            .order_by(Enquiry.created_at.desc())
+        ).scalars().first()
+        if open_enq:
+            old_stage = open_enq.stage
+            open_enq.stage = "converted"
+            open_enq.converted_enrollment_id = enr.id
+            enr.source_enquiry_id = open_enq.id
+            db.add(EnquiryEvent(
+                id=new_id("EV"),
+                enquiry_id=open_enq.id,
+                event_type="converted",
+                from_stage=old_stage,
+                to_stage="converted",
+                note=f"Converted via Enrollment {enr.id} ({enr.course_code})",
+                actor_user_id="U_STAFF",
+            ))
+            db.flush()
+
     if create_invoice and not course.is_pay_per_lesson:
         settings = get_or_create_settings(db)
         inv = Invoice(

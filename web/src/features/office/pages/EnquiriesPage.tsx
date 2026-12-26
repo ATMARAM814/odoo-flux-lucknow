@@ -25,6 +25,8 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
   const [showCreate, setShowCreate] = useState(false);
   const [convertTarget, setConvertTarget] = useState<Enquiry | null>(null);
   const [trialTarget, setTrialTarget] = useState<Enquiry | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     source: "call",
@@ -86,13 +88,28 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setPhoneError(null);
+    setFollowUpError(null);
+
+    const digits = form.phone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      setPhoneError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    if (!form.followUpDate) {
+      setFollowUpError("Follow-up date is required.");
+      return;
+    }
+
     try {
       const created = await officeApi.createEnquiry({
         ...form,
         age: form.age ? Number(form.age) : null,
-        followUpDate: form.followUpDate || null,
+        followUpDate: form.followUpDate,
       });
       setShowCreate(false);
+      setPhoneError(null);
+      setFollowUpError(null);
       setForm({
         source: "call",
         studentName: "",
@@ -109,11 +126,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
         followUpDate: "",
         notes: "",
       });
-      setNotice(
-        created.duplicatePhoneWarning
-          ? `Created enquiry ${created.id} (Learner ${created.learnerId}). Warning: mobile matches existing learner(s) ${created.matchingLearnerIds.join(", ")}.`
-          : `Created enquiry ${created.id} with learner ID ${created.learnerId}.`
-      );
+      setNotice(`Created enquiry ${created.id} with learner ID ${created.learnerId}.`);
       load();
     } catch (err: any) {
       setError(err.message);
@@ -147,7 +160,14 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
         notes: trialForm.notes,
       });
       setTrialTarget(null);
-      setNotice(`Trial requested! Booking ref: ${res.booking.id}`);
+      const acct = (res as any).studentAccount;
+      if (acct?.email) {
+        setNotice(
+          `Trial requested! Booking ref: ${res.booking.id} · Student Portal Login → Email: ${acct.email} | Password: ${acct.password}`
+        );
+      } else {
+        setNotice(`Trial requested! Booking ref: ${res.booking.id}`);
+      }
       load();
     } catch (err: any) {
       setError(err.message);
@@ -172,6 +192,24 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
       setError(err.message);
     }
   };
+
+  const normalizePhone = (raw: string) => {
+    const digits = raw.replace(/\D/g, "");
+    return digits.length >= 10 ? digits.slice(-10) : digits;
+  };
+
+  const livePhoneMatches = (() => {
+    const norm = normalizePhone(form.phone);
+    if (norm.length < 7) return [];
+    const seen = new Set<string>();
+    return enquiries.filter((e) => {
+      if (normalizePhone(e.phone) !== norm) return false;
+      const key = e.learnerId || e.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })();
 
   const stages = ["new", "contacted", "trial_requested", "trial_completed", "converted", "closed"];
 
@@ -271,11 +309,6 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
                     <td>
                       <div style={{ fontWeight: 650 }}>
                         {enq.studentName}
-                        {enq.duplicatePhoneWarning && (
-                          <span title={`Matches phone of: ${enq.matchingLearnerIds.join(", ")}`} style={{ marginLeft: 6, color: "var(--fg-warn)" }}>
-                            <AlertTriangle size={14} style={{ verticalAlign: "text-bottom" }} />
-                          </span>
-                        )}
                       </div>
                       <div style={{ fontSize: 12, color: "var(--fg-muted)" }}>
                         {enq.id} ·{" "}
@@ -303,6 +336,9 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
                     <td>
                       <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
                         <StatusBadge value={enq.stage} />
+                        {enq.convertedEnrollmentId && (
+                          <span style={{ fontSize: 11, fontWeight: 600, color: "var(--fg-ok)" }}>Enrolled: {enq.convertedEnrollmentId}</span>
+                        )}
                         {enq.trialBookingId && (
                           <span style={{ fontSize: 11, color: "var(--fg-muted)" }}>Trial: {enq.trialBookingId}</span>
                         )}
@@ -342,8 +378,8 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
       </div>
 
       {showCreate && (
-        <Modal title="New Student Enquiry" onClose={() => setShowCreate(false)}>
-          <form onSubmit={handleCreate}>
+        <Modal title="New Student Enquiry" onClose={() => { setShowCreate(false); setPhoneError(null); setFollowUpError(null); }}>
+          <form onSubmit={handleCreate} noValidate>
             <div className="fg-form-grid">
               <div className="fg-field">
                 <label>Student Name *</label>
@@ -351,7 +387,21 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
               </div>
               <div className="fg-field">
                 <label>Phone Number *</label>
-                <input className="fg-input" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                <input
+                  className="fg-input"
+                  required
+                  placeholder="e.g., 9876543210"
+                  value={form.phone}
+                  onChange={(e) => {
+                    setForm({ ...form, phone: e.target.value });
+                    if (phoneError) setPhoneError(null);
+                  }}
+                />
+                {phoneError && (
+                  <div style={{ color: "var(--fg-bad)", fontSize: 12, marginTop: 4, fontWeight: 500 }}>
+                    {phoneError}
+                  </div>
+                )}
               </div>
               <div className="fg-field">
                 <label>Source</label>
@@ -390,8 +440,22 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
                 </select>
               </div>
               <div className="fg-field">
-                <label>Follow-up Date</label>
-                <input className="fg-input" type="date" value={form.followUpDate} onChange={(e) => setForm({ ...form, followUpDate: e.target.value })} />
+                <label>Follow-up Date *</label>
+                <input
+                  className="fg-input"
+                  type="date"
+                  required
+                  value={form.followUpDate}
+                  onChange={(e) => {
+                    setForm({ ...form, followUpDate: e.target.value });
+                    if (followUpError) setFollowUpError(null);
+                  }}
+                />
+                {followUpError && (
+                  <div style={{ color: "var(--fg-bad)", fontSize: 12, marginTop: 4, fontWeight: 500 }}>
+                    {followUpError}
+                  </div>
+                )}
               </div>
               <div className="fg-field">
                 <label>Email</label>
@@ -454,10 +518,15 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
       )}
 
       {convertTarget && (
-        <Modal title={`Convert Enquiry to Enrollment — ${convertTarget.studentName}`} onClose={() => setConvertTarget(null)} maxWidth={500}>
+        <Modal title={`${convertTarget.studentName} — ${convertTarget.learnerId || "New Learner"}`} onClose={() => setConvertTarget(null)} maxWidth={500}>
           <form onSubmit={handleConvert}>
+            <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 9, padding: "10px 12px", marginBottom: 14, fontSize: 12.5 }}>
+              <div><strong>Enquiry Date:</strong> {formatDate(convertTarget.enquiryDate)} · <strong>Stage:</strong> {formatLabel(convertTarget.stage)}</div>
+              <div><strong>Trial Booking:</strong> {convertTarget.trialBookingId || "None"}</div>
+              {convertTarget.trialNotes && <div><strong>Trial Feedback:</strong> {convertTarget.trialNotes}</div>}
+            </div>
             <p style={{ marginTop: 0, color: "var(--fg-muted)", fontSize: 13 }}>
-              Reuses learner profile <strong>{convertTarget.learnerId || "new ID"}</strong> and preserves enquiry date & trial notes without re-entry.
+              Reuses permanent Learner ID <strong>{convertTarget.learnerId || "auto-assigned"}</strong> and preserves trial notes &amp; enquiry date.
             </p>
             <div className="fg-form-grid">
               <div className="fg-field">
@@ -493,7 +562,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
             )}
             <div className="fg-modal-foot">
               <button type="button" className="fg-btn" onClick={() => setConvertTarget(null)}>Cancel</button>
-              <button type="submit" className="fg-btn fg-btn-primary">Convert & Generate Invoice</button>
+              <button type="submit" className="fg-btn fg-btn-primary">Enroll Student</button>
             </div>
           </form>
         </Modal>

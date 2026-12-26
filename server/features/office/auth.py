@@ -74,6 +74,30 @@ def get_current_user(
         if token_uid in DEMO_USERS:
             return DEMO_USERS[token_uid]
 
+    # 2b. Unified FirstGear JWT Bearer token support (student/parent/staff/admin login)
+    if authorization and authorization.lower().startswith("bearer "):
+        raw_token = authorization.split(" ", 1)[1].strip()
+        try:
+            import jwt
+            from app.core.config import settings as core_settings
+
+            payload = jwt.decode(
+                raw_token,
+                core_settings.jwt_secret,
+                algorithms=[core_settings.jwt_algorithm],
+            )
+            role = str(payload.get("role", "")).lower()
+            if role in VALID_ROLES:
+                return UserContext(
+                    user_id=str(payload.get("sub", "")),
+                    role=role,
+                    learner_id=payload.get("learnerId") or payload.get("learner_id"),
+                    instructor_id=payload.get("instructorId") or payload.get("instructor_id"),
+                    display_name=str(payload.get("name", payload.get("email", ""))),
+                )
+        except Exception:
+            raise OfficeError(401, "INVALID_TOKEN", "Session expired or invalid token. Please sign in again.")
+
     # 3. Explicit dev context headers
     if x_user_id and x_user_id in DEMO_USERS and not x_user_role:
         return DEMO_USERS[x_user_id]

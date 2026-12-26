@@ -63,9 +63,12 @@ class CurrentUser(CamelModel):
     def instructorId(self) -> str | None:
         return self.instructor_id
 
+<<<<<<< HEAD
     @property
     def linkedLearnerIds(self) -> list[str]:
         return self.linked_learner_ids
+=======
+>>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
 
 def create_access_token(user: User) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expires_minutes)

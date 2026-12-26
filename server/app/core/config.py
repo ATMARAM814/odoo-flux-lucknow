@@ -24,7 +24,11 @@ class Settings(BaseSettings):
     upload_dir: str = "./uploads"
     theory_readiness_threshold_percent: int = 80
 
+<<<<<<< HEAD
     # Operations scheduling & pricing rules
+=======
+    # Operations / Scheduling defaults (reused by app.features.operations)
+>>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
     operating_start_hour: int = 6
     operating_end_hour: int = 20
     late_cancel_threshold_minutes: int = 180

@@ -63,8 +63,9 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
         createInvoice: true,
         notes: form.notes || null,
       });
+      const matchedName = learners.find((l) => l.id === enr.learnerId)?.name || enr.learnerId;
       setShowCreate(false);
-      setNotice(`Enrolled ${enr.learnerId} into ${enr.courseCode} (${enr.id}). Course terms snapshotted.`);
+      setNotice(`Enrolled ${matchedName} (${enr.learnerId}) into ${enr.courseName} (${enr.id}). Course terms snapshotted.`);
       load();
     } catch (err: any) {
       setError(err.message);
@@ -102,25 +103,31 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
                 </tr>
               </thead>
               <tbody>
-                {enrollments.map((e) => (
-                  <tr key={e.id}>
-                    <td style={{ fontWeight: 700 }}>{e.id}</td>
-                    <td>
-                      <button
-                        style={{ background: "none", border: "none", padding: 0, color: "var(--fg-info)", cursor: "pointer", fontWeight: 600 }}
-                        onClick={() => onOpenLearner(e.learnerId)}
-                      >
-                        {e.learnerId}
-                      </button>
-                    </td>
-                    <td>{e.courseName} ({e.courseCode})</td>
-                    <td>{e.includedLessons > 0 ? `${e.includedLessons} × ${e.durationMin} min` : `Pay/lesson (${e.durationMin} min)`}</td>
-                    <td>{formatLabel(e.paymentPlan)}</td>
-                    <td className="num" style={{ fontWeight: 650 }}>{formatINR(e.pricePaise)}</td>
-                    <td><StatusBadge value={e.status} /></td>
-                    <td>{formatDate(e.enrolledOn)}</td>
-                  </tr>
-                ))}
+                {enrollments.map((e) => {
+                  const learnerName = learners.find((l) => l.id === e.learnerId)?.name;
+                  return (
+                    <tr key={e.id}>
+                      <td style={{ fontWeight: 700 }}>{e.id}</td>
+                      <td>
+                        <button
+                          style={{ background: "none", border: "none", padding: 0, color: "var(--fg-accent)", cursor: "pointer", fontWeight: 650, textAlign: "left" }}
+                          onClick={() => onOpenLearner(e.learnerId)}
+                        >
+                          {learnerName || e.learnerId}
+                        </button>
+                        {learnerName && (
+                          <div style={{ fontSize: 11.5, color: "var(--fg-muted)" }}>{e.learnerId}</div>
+                        )}
+                      </td>
+                      <td>{e.courseName} ({e.courseCode})</td>
+                      <td>{e.includedLessons > 0 ? `${e.includedLessons} × ${e.durationMin} min` : `Pay/lesson (${e.durationMin} min)`}</td>
+                      <td>{formatLabel(e.paymentPlan)}</td>
+                      <td className="num" style={{ fontWeight: 650 }}>{formatINR(e.pricePaise)}</td>
+                      <td><StatusBadge value={e.status} /></td>
+                      <td>{formatDate(e.enrolledOn)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

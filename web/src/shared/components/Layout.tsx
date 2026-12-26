@@ -6,24 +6,39 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  CalendarPlus,
   Car,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
   FileCheck2,
   FileText,
+  FileUp,
   Fuel,
   GraduationCap,
+<<<<<<< HEAD
+=======
+  History,
+>>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
+<<<<<<< HEAD
   Search,
+=======
+  PhoneIncoming,
+  Settings,
+>>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
   ShieldAlert,
   Sun,
   TrendingUp,
   User,
+<<<<<<< HEAD
   UserCheck,
+=======
+>>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
   Users,
   Wallet,
   Wrench,
@@ -35,7 +50,7 @@ import { ROLE_LABELS } from '../types';
 
 interface NavGroup {
   label: string;
-  items: { to: string; label: string; icon: React.ReactNode; roles?: string[] }[];
+  items: { to: string; label: string; icon: React.ReactNode; roles?: string[]; badge?: string }[];
 }
 
 export function Layout({
@@ -49,6 +64,7 @@ export function Layout({
   const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+<<<<<<< HEAD
   const allNavItems: { to: string; label: string; icon: React.ReactNode; roles?: string[] }[] = [
     // Instructor starts with Dashboard first
     { to: '/operations/my-dashboard', label: 'My Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['instructor'] },
@@ -58,6 +74,46 @@ export function Layout({
     { to: '/operations/calendar', label: 'Timetable & Scheduler', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner'] },
     { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff'] },
     { to: '/operations/instructor-log', label: 'Lesson Feedback', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
+=======
+  const studentNavGroups: NavGroup[] = [
+    {
+      label: 'My Journey',
+      items: [
+        { to: '/student/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
+        { to: '/student/profile', label: 'My Profile', icon: <User className="h-4 w-4" /> },
+        { to: '/student/course', label: 'My Course', icon: <BookOpen className="h-4 w-4" /> },
+      ],
+    },
+    {
+      label: 'Lessons & Progress',
+      items: [
+        { to: '/student/book', label: 'Book a Lesson', icon: <CalendarPlus className="h-4 w-4" /> },
+        { to: '/student/schedule', label: 'My Schedule', icon: <CalendarDays className="h-4 w-4" /> },
+        { to: '/student/history', label: 'Lesson History', icon: <History className="h-4 w-4" /> },
+        { to: '/student/progress', label: 'Driving Progress', icon: <TrendingUp className="h-4 w-4" /> },
+      ],
+    },
+    {
+      label: 'Tests, Licence & Docs',
+      items: [
+        { to: '/student/mock-tests', label: 'Mock Tests', icon: <ClipboardCheck className="h-4 w-4" /> },
+        { to: '/student/licence', label: 'Driving Licence', icon: <FileCheck2 className="h-4 w-4" /> },
+        { to: '/student/documents', label: 'Documents', icon: <FileUp className="h-4 w-4" /> },
+        { to: '/student/payments', label: 'Payments & Invoices', icon: <CreditCard className="h-4 w-4" /> },
+      ],
+    },
+    {
+      label: 'Account',
+      items: [
+        { to: '/student/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
+        { to: '/student/support', label: 'Feedback & Support', icon: <MessageSquare className="h-4 w-4" /> },
+        { to: '/student/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
+      ],
+    },
+  ];
+
+  const navGroups: NavGroup[] = user?.role === 'learner' ? studentNavGroups : [
+>>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
     {
       to: user?.role === 'learner' && user.learnerId ? `/operations/progress/${user.learnerId}` : '/operations/progress/L01',
       label: 'Driving Progress',
@@ -86,6 +142,7 @@ export function Layout({
     { to: '/operations/profile', label: 'My Profile', icon: <User className="h-4 w-4" />, roles: ['instructor'] },
   ];
 
+<<<<<<< HEAD
   const renderNav = () => {
     const visible = allNavItems.filter(
       (item) => !item.roles || (user && item.roles.includes(user.role)),
@@ -119,6 +176,56 @@ export function Layout({
       </nav>
     );
   };
+=======
+  const renderNav = () => (
+    <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      {navGroups.map((group) => {
+        const visible = group.items.filter(
+          (item) => !item.roles || (user && item.roles.includes(user.role)),
+        );
+        if (visible.length === 0) return null;
+        return (
+          <div key={group.label}>
+            <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-navy-300">
+              {group.label}
+            </p>
+            <div className="space-y-0.5">
+              {visible.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setSidebarOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition ${
+                      isActive
+                        ? 'bg-teal-600 text-white shadow-sm'
+                        : 'text-navy-100 hover:bg-navy-800 hover:text-white'
+                    }`
+                  }
+                >
+                  <span className="flex items-center gap-2.5">
+                    {item.icon}
+                    {item.label}
+                  </span>
+                  {item.to === '/support/notifications' && unreadCount > 0 && (
+                    <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                  {item.badge && (
+                    <span className="rounded px-1.5 py-0.5 text-[10px] font-medium text-navy-300 bg-navy-800">
+                      {item.badge}
+                    </span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </nav>
+  );
+>>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950">
