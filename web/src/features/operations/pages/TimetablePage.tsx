@@ -152,27 +152,31 @@ export const TimetablePage: React.FC = () => {
 
       {true ? (
         <Card className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select
-              value={filterInstructor}
-              onChange={(e) => setFilterInstructor(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-800"
-            >
-              <option value="">All Instructors</option>
-              {instructors.map((i) => (
-                <option key={i.id} value={i.id}>{i.id} — {i.name}</option>
-              ))}
-            </select>
-            <select
-              value={filterVehicle}
-              onChange={(e) => setFilterVehicle(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-800"
-            >
-              <option value="">All Vehicles</option>
-              {vehicles.map((v) => (
-                <option key={v.id} value={v.id}>{v.id} — {v.label}</option>
-              ))}
-            </select>
+          <div className={`grid grid-cols-1 gap-3 ${isInstructor ? 'sm:max-w-xs' : 'sm:grid-cols-3'}`}>
+            {!isInstructor && (
+              <>
+                <select
+                  value={filterInstructor}
+                  onChange={(e) => setFilterInstructor(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-800"
+                >
+                  <option value="">All Instructors</option>
+                  {instructors.map((i) => (
+                    <option key={i.id} value={i.id}>{i.id} — {i.name}</option>
+                  ))}
+                </select>
+                <select
+                  value={filterVehicle}
+                  onChange={(e) => setFilterVehicle(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-800"
+                >
+                  <option value="">All Vehicles</option>
+                  {vehicles.map((v) => (
+                    <option key={v.id} value={v.id}>{v.id} — {v.label}</option>
+                  ))}
+                </select>
+              </>
+            )}
             <select
               value={filterKind}
               onChange={(e) => setFilterKind(e.target.value)}
