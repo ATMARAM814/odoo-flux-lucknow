@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Fuel, Plus } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { apiRequest } from '../../../shared/api';
 import { formatDate, formatPaise } from '../../../shared/types';
 import { Badge, Button, Card, ErrorBanner, Input, LoadingState, Modal, PageHeader, Select, StatCard } from '../../../shared/components/ui';
@@ -27,10 +26,16 @@ interface FleetCostRow {
   breakdownCount: number;
 }
 
+interface VehicleInfo {
+  id: string;
+  registrationNumber: string;
+}
+
 export function FuelPage() {
   const toast = useToast();
   const [logs, setLogs] = useState<FuelLog[]>([]);
   const [costs, setCosts] = useState<FleetCostRow[]>([]);
+  const [vehicleRegMap, setVehicleRegMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
@@ -50,12 +55,16 @@ export function FuelPage() {
     setLoading(true);
     setError('');
     try {
-      const [l, c] = await Promise.all([
+      const [l, c, v] = await Promise.all([
         apiRequest<FuelLog[]>('/support/fuel-logs'),
         apiRequest<FleetCostRow[]>('/support/fleet-costs'),
+        apiRequest<VehicleInfo[]>('/support/vehicles'),
       ]);
       setLogs(l);
       setCosts(c);
+      const map: Record<string, string> = {};
+      for (const veh of v) map[veh.id] = veh.registrationNumber;
+      setVehicleRegMap(map);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load expenses');
     } finally {
@@ -123,6 +132,7 @@ export function FuelPage() {
                   <tr>
                     <th className="px-4 py-3 text-left">Date</th>
                     <th className="px-4 py-3 text-left">Vehicle</th>
+                    <th className="px-4 py-3 text-left">Vehicle Number</th>
                     <th className="px-4 py-3 text-left">Category</th>
                     <th className="px-4 py-3 text-left">Details</th>
                     <th className="px-4 py-3 text-right">Amount</th>
@@ -133,6 +143,9 @@ export function FuelPage() {
                     <tr key={l.id}>
                       <td className="px-4 py-3 text-xs tabular-nums">{formatDate(l.entryDate)}</td>
                       <td className="px-4 py-3 font-semibold">{l.vehicleId}</td>
+                      <td className="px-4 py-3 text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums">
+                        {vehicleRegMap[l.vehicleId] || '—'}
+                      </td>
                       <td className="px-4 py-3"><Badge tone={l.expenseCategory === 'fuel' ? 'teal' : 'slate'}>{l.expenseCategory}</Badge></td>
                       <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                         {l.fuelType ? `${l.quantityLitres ?? ''}L ${l.fuelType}` : l.vendor || '—'}
