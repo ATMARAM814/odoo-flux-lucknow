@@ -1,38 +1,61 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Car, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../auth';
-import { apiRequest } from '../api';
-import { DemoAccount, ROLE_LABELS } from '../types';
-import { Button, Card, ErrorBanner, Input } from './ui';
+import { Button, Card, ErrorBanner, Input, Select } from './ui';
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, register } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('admin@firstgear.in');
-  const [password, setPassword] = useState('password123');
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<'learner' | 'parent'>('learner');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [demos, setDemos] = useState<DemoAccount[]>([]);
-
-  useEffect(() => {
-    apiRequest<DemoAccount[]>('/auth/demo-accounts')
-      .then(setDemos)
-      .catch(() => setDemos([]));
-  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (mode === 'register') {
+      if (password.length < 6) {
+        setError('Password must be at least 6 characters.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Passwords do not match.');
+        return;
+      }
+    }
+
     setLoading(true);
     try {
-      await login(email, password);
+      if (mode === 'login') {
+        await login(email, password);
+      } else {
+        await register({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          phone: phone.trim() || undefined,
+          role,
+        });
+      }
       navigate('/', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : mode === 'login' ? 'Login failed' : 'Account creation failed');
     } finally {
       setLoading(false);
     }
+  };
+
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next);
+    setError('');
   };
 
   return (
@@ -52,11 +75,11 @@ export function LoginPage() {
             The digital backbone for modern driving schools.
           </h1>
           <p className="text-navy-200 text-sm leading-relaxed">
-            Unified ERP managing 12 dual-control cars, 6 scooters, maintenance, breakdowns, traffic fines,
+            Unified ERP managing dual-control cars, scooters, maintenance, breakdowns, traffic fines,
             learner&apos;s licence workflows, RTO test scheduling, mock tests, and smart reminders.
           </p>
           <div className="flex items-center gap-4 pt-2 text-xs text-teal-300">
-            <span className="flex items-center gap-1.5"><Car className="h-4 w-4" /> 18 Fleet Vehicles</span>
+            <span className="flex items-center gap-1.5"><Car className="h-4 w-4" /> Fleet Management</span>
             <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4" /> Role-Based JWT Auth</span>
           </div>
         </div>
@@ -64,18 +87,55 @@ export function LoginPage() {
       </div>
 
       <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
-        <Card className="w-full max-w-md p-6 lg:p-8 space-y-6">
+        <Card className="w-full max-w-md p-6 lg:p-8 space-y-5">
           <div>
-            <h2 className="text-xl font-bold text-navy-900 dark:text-white">Sign in to FirstGear</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Use any synthetic demo account below.</p>
+            <h2 className="text-xl font-bold text-navy-900 dark:text-white">
+              {mode === 'login' ? 'Sign in to FirstGear' : 'Create your FirstGear account'}
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              {mode === 'login'
+                ? 'Enter your account credentials to continue.'
+                : 'Register as a Student or Parent to get started.'}
+            </p>
           </div>
 
           {error && <ErrorBanner message={error} />}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            {mode === 'register' && (
+              <>
+                <Input
+                  label="Full Name"
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <Select
+                    label="Account Type"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as 'learner' | 'parent')}
+                  >
+                    <option value="learner">Student</option>
+                    <option value="parent">Parent</option>
+                  </Select>
+                  <Input
+                    label="Phone"
+                    type="tel"
+                    placeholder="+91-98..."
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
+
             <Input
               label="Email"
               type="email"
+              placeholder="name@firstgear.in"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -83,38 +143,53 @@ export function LoginPage() {
             <Input
               label="Password"
               type="password"
+              placeholder={mode === 'register' ? 'Minimum 6 characters' : 'Enter password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+
+            {mode === 'register' && (
+              <Input
+                label="Confirm Password"
+                type="password"
+                placeholder="Re-enter password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+            )}
+
             <Button type="submit" loading={loading} className="w-full">
-              Sign in
+              {mode === 'login' ? 'Sign in' : 'Create account'}
             </Button>
           </form>
 
-          {demos.length > 0 && (
-            <div className="border-t border-slate-200 dark:border-navy-800 pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                Quick-fill demo accounts (password: password123)
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {demos.map((d) => (
-                  <button
-                    key={d.email}
-                    type="button"
-                    onClick={() => {
-                      setEmail(d.email);
-                      setPassword('password123');
-                    }}
-                    className="rounded-lg border border-slate-200 dark:border-navy-700 p-2 text-left hover:border-teal-500 hover:bg-teal-50/50 dark:hover:bg-navy-800 transition"
-                  >
-                    <p className="text-xs font-semibold text-navy-900 dark:text-white truncate">{ROLE_LABELS[d.role]}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{d.name}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="border-t border-slate-200 dark:border-navy-800 pt-4 text-center text-sm text-slate-600 dark:text-slate-400">
+            {mode === 'login' ? (
+              <>
+                Don&apos;t have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('register')}
+                  className="font-semibold text-teal-600 hover:text-teal-700 hover:underline"
+                >
+                  Create account
+                </button>
+              </>
+            ) : (
+              <>
+                Already have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className="font-semibold text-teal-600 hover:text-teal-700 hover:underline"
+                >
+                  Sign in
+                </button>
+              </>
+            )}
+          </div>
         </Card>
       </div>
     </div>

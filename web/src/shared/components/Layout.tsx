@@ -94,7 +94,7 @@ export function Layout({
   ];
 
   const renderNav = () => (
-    <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+    <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4 space-y-5">
       {navGroups.map((group) => {
         const visible = group.items.filter(
           (item) => !item.roles || (user && item.roles.includes(user.role)),
