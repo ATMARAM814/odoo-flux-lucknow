@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 import jwt
@@ -27,23 +28,29 @@ from features.office.seed import seed_office_data
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Initialize shared tables (core + operations + support)
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        seed_demo_users(db)
-        seed_support_data(db)
-        seed_operations(db)
-    finally:
-        db.close()
+    is_vercel = bool(os.getenv("VERCEL"))
+    if is_vercel:
+        # Tables and demo seed data already exist in Supabase PostgreSQL.
+        # Configure the Office session factory without blocking cold starts on DDL/seeds.
+        init_office_db(settings.database_url)
+    else:
+        # Initialize shared tables (core + operations + support)
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            seed_demo_users(db)
+            seed_support_data(db)
+            seed_operations(db)
+        finally:
+            db.close()
 
-    # Initialize and seed Office tables inside the SAME DATABASE_URL
-    init_office_db(settings.database_url)
-    office_db = get_office_session_factory()()
-    try:
-        seed_office_data(office_db)
-    finally:
-        office_db.close()
+        # Initialize and seed Office tables inside the SAME DATABASE_URL
+        init_office_db(settings.database_url)
+        office_db = get_office_session_factory()()
+        try:
+            seed_office_data(office_db)
+        finally:
+            office_db.close()
 
     yield
 

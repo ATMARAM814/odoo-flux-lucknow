@@ -1,11 +1,13 @@
 """Database engine, session factory, and declarative Base for the Office module."""
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
 from typing import Optional
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from .config import get_settings
 
@@ -21,12 +23,12 @@ _SessionLocal: Optional[sessionmaker[Session]] = None
 def create_office_engine(database_url: str) -> Engine:
     is_sqlite = database_url.startswith("sqlite")
     connect_args = {"check_same_thread": False} if is_sqlite else {}
-    engine = create_engine(
-        database_url,
-        connect_args=connect_args,
-        future=True,
-        pool_pre_ping=not is_sqlite,
-    )
+    kwargs: dict = {"connect_args": connect_args, "future": True}
+    if not is_sqlite and os.getenv("VERCEL"):
+        kwargs["poolclass"] = NullPool
+    elif not is_sqlite:
+        kwargs["pool_pre_ping"] = True
+    engine = create_engine(database_url, **kwargs)
     if is_sqlite:
         @event.listens_for(engine, "connect")
         def _set_sqlite_pragma(dbapi_connection, _connection_record):
@@ -43,7 +45,8 @@ def init_db(database_url: Optional[str] = None) -> Engine:
     _SessionLocal = sessionmaker(bind=_engine, autocommit=False, autoflush=False, expire_on_commit=False)
     # Import models before create_all
     from . import models  # noqa: F401
-    OfficeBase.metadata.create_all(bind=_engine)
+    if not os.getenv("VERCEL"):
+        OfficeBase.metadata.create_all(bind=_engine)
     return _engine
 
 

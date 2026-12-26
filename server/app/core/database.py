@@ -1,18 +1,20 @@
+import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 
-connect_args = {}
+kwargs: dict = {"future": True}
 if settings.database_url.startswith("sqlite"):
-    connect_args = {"check_same_thread": False}
+    kwargs["connect_args"] = {"check_same_thread": False}
+elif os.getenv("VERCEL"):
+    kwargs["poolclass"] = NullPool
+else:
+    kwargs["pool_pre_ping"] = True
 
-engine = create_engine(
-    settings.database_url,
-    connect_args=connect_args,
-    future=True,
-    pool_pre_ping=True,
-)
+engine = create_engine(settings.database_url, **kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 
