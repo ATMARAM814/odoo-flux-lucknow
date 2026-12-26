@@ -115,7 +115,7 @@ const TAB_TITLES: Record<TabKey, { title: string; subtitle: string }> = {
   },
   staff: {
     title: 'Staff & Users',
-    subtitle: 'Manage school staff (editable roles) separately from registered Students & Parents (locked roles)',
+    subtitle: 'Manage school staff, students, and parents',
   },
   users: {
     title: 'Users (Students & Parents)',
@@ -139,6 +139,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [peopleSubTab, setPeopleSubTab] = useState<'staff' | 'users'>('staff');
 
   // Staff modal
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -442,24 +443,48 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
             </div>
           )}
 
-          {/* 3. STAFF & USER MANAGEMENT */}
-          {/* 3. STAFF & USERS — TWO SEPARATE TABLES ON ONE PAGE */}
+          {/* 3. STAFF & USERS — SEPARATE TABS UNDER ONE SIDEBAR OPTION */}
           {(tab === 'staff' || tab === 'users') && (() => {
             const staffList = users.filter((u) => u.role === 'admin' || u.role === 'staff' || u.role === 'instructor');
             const userList = users.filter((u) => u.role === 'learner' || u.role === 'parent');
             return (
-              <div className="space-y-6">
-                {/* SECTION A: STAFF */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="text-base font-bold text-navy-900 dark:text-white">Staff ({staffList.length})</h3>
-                      <p className="text-xs text-slate-500">Admin, Office Staff &amp; Instructors — roles are editable.</p>
-                    </div>
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex rounded-xl border border-slate-200 dark:border-navy-800 bg-white dark:bg-navy-900 p-1 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => setPeopleSubTab('staff')}
+                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                        peopleSubTab === 'staff'
+                          ? 'bg-teal-600 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
+                      }`}
+                    >
+                      Staff ({staffList.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPeopleSubTab('users')}
+                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                        peopleSubTab === 'users'
+                          ? 'bg-teal-600 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
+                      }`}
+                    >
+                      Users — Students &amp; Parents ({userList.length})
+                    </button>
+                  </div>
+                  {peopleSubTab === 'staff' && (
                     <Button onClick={() => setUserModalOpen(true)}>
                       <Plus className="h-4 w-4" /> Create Staff Account
                     </Button>
-                  </div>
+                  )}
+                </div>
+
+                {/* SECTION A: STAFF */}
+                {peopleSubTab === 'staff' && (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-500">Admin, Office Staff &amp; Instructors.</p>
                   <Card className="overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
@@ -503,13 +528,12 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                     </div>
                   </Card>
                 </div>
+                )}
 
                 {/* SECTION B: USERS (STUDENTS & PARENTS) */}
-                <div className="space-y-3">
-                  <div>
-                    <h3 className="text-base font-bold text-navy-900 dark:text-white">Users — Students &amp; Parents ({userList.length})</h3>
-                    <p className="text-xs text-slate-500">Registered Student &amp; Parent accounts — roles are locked and linked relationships are shown below.</p>
-                  </div>
+                {peopleSubTab === 'users' && (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-500">Registered Student &amp; Parent accounts with linked relationships.</p>
                   <Card className="overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
@@ -581,6 +605,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                     </div>
                   </Card>
                 </div>
+                )}
               </div>
             );
           })()}
