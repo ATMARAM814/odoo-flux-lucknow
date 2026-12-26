@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   BookOpen,
@@ -33,13 +34,43 @@ const NAV_ITEMS: { key: ViewKey; label: string; icon: React.ComponentType<any> }
   { key: "payroll", label: "Instructor Payroll", icon: Wallet },
 ];
 
+const SUBTITLES: Record<ViewKey, string> = {
+  reports: "Live revenue, conversion, payroll, and fleet cost analytics",
+  enquiries: "Manage phone, walk-in, and WhatsApp leads through enrollment",
+  students: "Search student profiles, verify documents, signatures, and parent links",
+  courses: "Manage the four driving school courses and extra lesson pricing",
+  enrollments: "Create enrollments with immutable course price snapshots",
+  billing: "Invoices, GST, government pass-through fees, payments, and charge sync",
+  payroll: "Instructor payouts from completed actual teaching minutes",
+};
+
+function viewFromPath(pathname: string): ViewKey {
+  const seg = pathname.replace(/^\/office\/?/, "").split("/")[0] as ViewKey;
+  if (["reports", "enquiries", "students", "courses", "enrollments", "billing", "payroll"].includes(seg)) {
+    return seg;
+  }
+  return "reports";
+}
+
 export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
-  const [view, setView] = useState<ViewKey>("reports");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [view, setView] = useState<ViewKey>(() => (embedded ? viewFromPath(location.pathname) : "reports"));
   const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
   const [demoUsers, setDemoUsers] = useState<DemoUser[]>([]);
   const [activeUserId, setActiveUserId] = useState("U_ADMIN");
   const [mockPeers, setMockPeers] = useState<boolean>(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (embedded) {
+      const next = viewFromPath(location.pathname);
+      if (next !== view) {
+        setView(next);
+        setSelectedLearnerId(null);
+      }
+    }
+  }, [location.pathname, embedded]);
 
   useEffect(() => {
     officeApi.getHealth().then((h) => setMockPeers(h.mockPeers)).catch(() => {});
@@ -50,24 +81,23 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
     setApiUserId(uid);
     setActiveUserId(uid);
     setSelectedLearnerId(null);
-    // Remount current view cleanly by toggling
-    const prev = view;
     if (uid === "P01" || uid === "U_L01" || uid === "U_L02") {
       setView("students");
-    } else {
-      setView(prev);
+      if (embedded) navigate("/office/students");
     }
   };
 
   const openLearner = (learnerId: string) => {
     setSelectedLearnerId(learnerId);
     setView("students");
+    if (embedded) navigate("/office/students");
     setDrawerOpen(false);
   };
 
   const navClick = (k: ViewKey) => {
     setSelectedLearnerId(null);
     setView(k);
+    if (embedded) navigate(`/office/${k}`);
     setDrawerOpen(false);
   };
 
@@ -77,40 +107,43 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
 
   if (embedded) {
     return (
-      <div style={{ background: "var(--fg-bg)", borderRadius: 12, padding: 4 }}>
-        <div className="fg-card" style={{ padding: "12px 16px", marginBottom: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {NAV_ITEMS.map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  className={`fg-btn fg-btn-sm ${view === key ? "fg-btn-primary" : ""}`}
-                  onClick={() => navClick(key)}
-                >
-                  <Icon size={14} />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-            <div className="fg-role-switch">
-              <span style={{ fontSize: 12, color: "var(--fg-muted)" }}>Office Role:</span>
-              <select
-                className="fg-select"
-                style={{ width: 210, padding: "5px 8px", fontSize: 12.5 }}
-                value={activeUserId}
-                onChange={(e) => handleSwitchUser(e.target.value)}
-              >
-                {demoUsers.length === 0 ? (
-                  <option value="U_ADMIN">Owner / Admin</option>
-                ) : (
-                  demoUsers.map((u) => (
-                    <option key={u.userId} value={u.userId}>
-                      {u.displayName} [{u.role}]
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
+      <div style={{ paddingBottom: 24 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 12,
+            marginBottom: 18,
+          }}
+        >
+          <div>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: "#0f1b30", letterSpacing: "-0.02em" }}>
+              {title}
+            </h1>
+            <p style={{ margin: "2px 0 0", fontSize: 13, color: "#64748b" }}>
+              {selectedLearnerId ? "Complete profile, documents, signature, lessons, licence & billing" : SUBTITLES[view]}
+            </p>
+          </div>
+          <div className="fg-role-switch" style={{ background: "#fff", padding: "6px 10px", borderRadius: 10, border: "1px solid #e2e8f0" }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: "#64748b" }}>Demo Role:</span>
+            <select
+              className="fg-select"
+              style={{ width: 215, padding: "4px 8px", fontSize: 12.5, border: "none", background: "transparent", fontWeight: 600 }}
+              value={activeUserId}
+              onChange={(e) => handleSwitchUser(e.target.value)}
+            >
+              {demoUsers.length === 0 ? (
+                <option value="U_ADMIN">Atharv (Owner / Admin)</option>
+              ) : (
+                demoUsers.map((u) => (
+                  <option key={u.userId} value={u.userId}>
+                    {u.displayName} [{u.role}]
+                  </option>
+                ))
+              )}
+            </select>
           </div>
         </div>
 
@@ -143,7 +176,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
           <div className="fg-brand-mark">FG</div>
           <div>
             FirstGear
-            <span className="fg-brand-sub">Office Management</span>
+            <span className="fg-brand-sub">Office · feat/office-v2</span>
           </div>
         </div>
 
@@ -184,7 +217,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
               onChange={(e) => handleSwitchUser(e.target.value)}
             >
               {demoUsers.length === 0 ? (
-                <option value="U_ADMIN">Owner / Admin</option>
+                <option value="U_ADMIN">Atharv (Owner / Admin)</option>
               ) : (
                 demoUsers.map((u) => (
                   <option key={u.userId} value={u.userId}>
