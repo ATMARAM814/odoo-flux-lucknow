@@ -476,7 +476,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                               onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
                               className="rounded-md border border-slate-300 dark:border-navy-700 bg-white dark:bg-navy-950 px-2 py-1 text-xs"
                             >
-                              {(['admin', 'staff', 'instructor', 'learner', 'parent', 'mechanic'] as UserRole[]).map((r) => (
+                              {(['admin', 'staff', 'instructor', 'learner', 'parent'] as UserRole[]).map((r) => (
                                 <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                               ))}
                             </select>
@@ -652,7 +652,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
           <Input label="Email" type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} required />
           <div className="grid grid-cols-2 gap-3">
             <Select label="Role" value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value as UserRole })}>
-              {(['staff', 'instructor', 'mechanic', 'admin', 'learner', 'parent'] as UserRole[]).map((r) => (
+              {(['staff', 'instructor', 'admin', 'learner', 'parent'] as UserRole[]).map((r) => (
                 <option key={r} value={r}>{ROLE_LABELS[r]}</option>
               ))}
             </Select>

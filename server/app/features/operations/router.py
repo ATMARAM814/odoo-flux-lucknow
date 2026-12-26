@@ -647,7 +647,7 @@ def trigger_disruption_reassign(
     user: CurrentUser = Depends(get_current_user),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
-    require_roles(user, {"admin", "staff", "mechanic"})
+    require_roles(user, {"admin", "staff"})
     payload = req.model_dump()
     if idempotency_key and not payload.get("idempotencyKey"):
         payload["idempotencyKey"] = idempotency_key
@@ -659,7 +659,7 @@ def list_disruption_events(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
-    require_roles(user, {"admin", "staff", "mechanic", "instructor"})
+    require_roles(user, {"admin", "staff", "instructor"})
     events = db.query(DisruptionEvent).order_by(DisruptionEvent.processed_at.desc()).all()
     return [
         {
@@ -686,5 +686,5 @@ def driver_lookup(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
-    require_roles(user, {"admin", "staff", "mechanic", "instructor"})
+    require_roles(user, {"admin", "staff", "instructor"})
     return service.lookup_driver(db, timestamp_iso=timestamp, vehicle_id=vehicleId, reg_no=regNo)

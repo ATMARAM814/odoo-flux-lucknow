@@ -80,7 +80,7 @@ def _to_out(b: VehicleBreakdown, replay: bool = False) -> BreakdownOut:
 def list_breakdowns(
     vehicle_id: str | None = Query(default=None, alias="vehicleId"),
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "instructor", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff", "instructor")),
 ):
     q = db.query(VehicleBreakdown)
     if vehicle_id:
@@ -91,7 +91,7 @@ def list_breakdowns(
 @router.get("/breakdowns/stats")
 def breakdown_stats(
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     all_b = db.query(VehicleBreakdown).all()
     counts = Counter(b.vehicle_id for b in all_b)
@@ -183,7 +183,7 @@ def report_breakdown(
         notification_type="vehicle_breakdown",
         title=f"BREAKDOWN: {vehicle.id} at {brk.location}",
         message=f"{brk.description}. Reassigned: {len(reassigned)}, Needs rebooking: {len(needs_rebooking)}.",
-        recipient_role="mechanic",
+        recipient_role="staff",
         source_id=brk.id,
         due_at=reported_at,
     )
@@ -222,7 +222,7 @@ def update_breakdown_repair(
     breakdown_id: str,
     payload: BreakdownUpdate,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     brk = db.query(VehicleBreakdown).filter(VehicleBreakdown.id == breakdown_id).first()
     if not brk:

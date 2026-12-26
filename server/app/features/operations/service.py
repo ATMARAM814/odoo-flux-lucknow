@@ -930,8 +930,6 @@ def get_learner_progress(db: Session, learner_id: str, user: CurrentUser) -> dic
         raise AppError(403, "FORBIDDEN", "Learners can only view their own progress")
     if user.role == "parent" and not office.is_parent_linked(user.userId, learner_id):
         raise AppError(403, "FORBIDDEN", "Parent account is not verified/linked to this learner")
-    if user.role == "mechanic":
-        raise AppError(403, "FORBIDDEN", "Mechanics cannot view learner progress")
 
     settings = get_settings()
     learner = office.get_learner(learner_id)

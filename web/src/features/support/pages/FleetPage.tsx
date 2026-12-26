@@ -55,7 +55,7 @@ export function FleetPage() {
   });
 
   const canManage = user?.role === 'admin' || user?.role === 'staff';
-  const canUpdateStatus = canManage || user?.role === 'mechanic';
+  const canUpdateStatus = canManage;
 
   const load = async () => {
     setLoading(true);

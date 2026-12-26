@@ -17,7 +17,7 @@ from app.core.schemas import CamelModel
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
-ROLES = ("admin", "staff", "instructor", "learner", "parent", "mechanic")
+ROLES = ("admin", "staff", "instructor", "learner", "parent")
 
 
 def hash_password(password: str) -> str:

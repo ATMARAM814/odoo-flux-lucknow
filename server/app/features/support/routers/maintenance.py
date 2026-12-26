@@ -82,7 +82,7 @@ def _apply_vehicle_blocking(db: Session, vehicle: Vehicle, rec: MaintenanceRecor
                 notification_type="maintenance",
                 title=f"Next service due for {vehicle.id}",
                 message=f"Vehicle {vehicle.id} is due for service on {rec.next_service_date.isoformat()}.",
-                recipient_role="mechanic",
+                recipient_role="staff",
                 source_id=rec.id,
                 due_at=datetime.combine(rec.next_service_date - timedelta(days=7), datetime.min.time(), tzinfo=IST),
             )
@@ -96,7 +96,7 @@ def list_maintenance(
     vehicle_id: str | None = Query(default=None, alias="vehicleId"),
     status: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     q = db.query(MaintenanceRecord)
     if vehicle_id:
@@ -110,7 +110,7 @@ def list_maintenance(
 def create_maintenance(
     payload: MaintenanceCreate,
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     if payload.cost_paise < 0:
         raise AppError(422, "INVALID_COST", "Maintenance cost cannot be negative")
@@ -145,7 +145,7 @@ def create_maintenance(
             notification_type="maintenance",
             title=f"Maintenance scheduled for {vehicle.id}",
             message=f"{rec.title} on {rec.scheduled_date.isoformat()} (tech: {rec.technician_name or 'Unassigned'}).",
-            recipient_role="mechanic",
+            recipient_role="staff",
             source_id=rec.id,
             due_at=datetime.now(IST),
         )
@@ -161,7 +161,7 @@ def update_maintenance(
     record_id: str,
     payload: MaintenanceUpdate,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     rec = db.query(MaintenanceRecord).filter(MaintenanceRecord.id == record_id).first()
     if not rec:

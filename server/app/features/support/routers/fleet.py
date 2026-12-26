@@ -217,7 +217,7 @@ def update_vehicle(
     vehicle_id: str,
     payload: VehicleUpdate,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     v = db.query(Vehicle).filter(Vehicle.id == vehicle_id).first()
     if not v:

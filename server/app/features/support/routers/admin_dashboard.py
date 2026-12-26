@@ -46,7 +46,7 @@ class AdminSettingsUpdate(CamelModel):
     settings: dict[str, str]
 
 
-ALLOWED_ROLES = {"admin", "staff", "instructor", "learner", "parent", "mechanic"}
+ALLOWED_ROLES = {"admin", "staff", "instructor", "learner", "parent"}
 
 
 def _safe_rows(db: Session, sql: str) -> list[dict]:

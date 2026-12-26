@@ -115,7 +115,7 @@ def list_documents(
     doc_type: str | None = Query(default=None, alias="docType"),
     expiry_state: str | None = Query(default=None, alias="expiryState"),
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     q = db.query(VehicleDocument)
     if vehicle_id:
@@ -250,7 +250,7 @@ async def upload_document(
 def download_document_file(
     doc_id: str,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     doc = db.query(VehicleDocument).filter(VehicleDocument.id == doc_id).first()
     if not doc or not doc.file_path:

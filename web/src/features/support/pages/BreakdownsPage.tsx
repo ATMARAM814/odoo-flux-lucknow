@@ -42,7 +42,7 @@ export function BreakdownsPage() {
 
   // Only instructors report breakdowns; Admin/Staff/Mechanic monitor & handle repairs
   const canReport = user?.role === 'instructor';
-  const canRepair = user?.role === 'admin' || user?.role === 'staff' || user?.role === 'mechanic';
+  const canRepair = user?.role === 'admin' || user?.role === 'staff';
   const activeBreakdownVehicleIds = new Set(
     items
       .filter((b) => b.repairStatus !== 'repaired' && b.repairStatus !== 'closed')

@@ -63,7 +63,7 @@ def list_fuel_logs(
     from_date: date | None = Query(default=None, alias="from"),
     to_date: date | None = Query(default=None, alias="to"),
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     q = db.query(FuelLog)
     if vehicle_id:
@@ -81,7 +81,7 @@ def list_fuel_logs(
 def create_fuel_log(
     payload: FuelLogCreate,
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
+    user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
     vehicle = db.query(Vehicle).filter(Vehicle.id == payload.vehicle_id).first()
     if not vehicle:

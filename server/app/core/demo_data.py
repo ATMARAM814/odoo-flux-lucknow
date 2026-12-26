@@ -66,16 +66,6 @@ DEMO_USERS = [
         "instructor_id": None,
         "linked_learner_ids": "L01",
     },
-    {
-        "id": "U-MECH",
-        "email": "mechanic@firstgear.in",
-        "name": "Manoj Patil",
-        "role": "mechanic",
-        "phone": "+91-9822000031",
-        "learner_id": None,
-        "instructor_id": None,
-        "linked_learner_ids": None,
-    },
 ]
 
 

@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'staff' | 'instructor' | 'learner' | 'parent' | 'mechanic';
+export type UserRole = 'admin' | 'staff' | 'instructor' | 'learner' | 'parent';
 
 export interface AuthUser {
   userId: string;
@@ -29,7 +29,6 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   instructor: 'Instructor',
   learner: 'Student',
   parent: 'Parent',
-  mechanic: 'Maintenance Staff',
 };
 
 export function formatPaise(paise: number | null | undefined): string {
