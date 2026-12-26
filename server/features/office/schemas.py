@@ -450,6 +450,7 @@ DocStatus = Literal["missing", "received", "verified", "rejected"]
 class DocumentVerifyRequest(CamelModel):
     status: Literal["received", "verified", "rejected"]
     notes: Optional[str] = None
+    admin_signature_data_url: Optional[str] = None
 
 
 class SignatureCreate(CamelModel):

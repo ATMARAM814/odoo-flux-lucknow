@@ -275,12 +275,23 @@ def get_usage_summary(db: Session, learner_id: str, enrollment_id: str | None = 
     consumed = completed_included + late_cancelled_included
     reserved_future = sum(1 for l in lessons if l.kind == "road" and l.status == "booked")
     remaining = max(0, total_included - consumed)
+    available = max(0, total_included - consumed - reserved_future)
 
     extra_completed = sum(1 for l in lessons if l.kind == "extra" and l.status == "completed")
     extra_booked = sum(1 for l in lessons if l.kind == "extra" and l.status == "booked")
     refresher_count = sum(1 for l in lessons if l.kind == "refresher" and l.status in ("booked", "completed"))
-    theory_count = sum(1 for l in lessons if l.kind == "theory" and l.status in ("booked", "completed"))
-    simulator_count = sum(1 for l in lessons if l.kind == "simulator" and l.status in ("booked", "completed"))
+
+    theory_completed = sum(1 for l in lessons if l.kind == "theory" and l.status == "completed")
+    theory_reserved = sum(1 for l in lessons if l.kind == "theory" and l.status == "booked")
+    theory_count = theory_completed + theory_reserved
+
+    simulator_total = int(enrollment.get("simulatorCount", 0)) if enrollment else 0
+    simulator_completed = sum(1 for l in lessons if l.kind == "simulator" and l.status == "completed")
+    simulator_reserved = sum(1 for l in lessons if l.kind == "simulator" and l.status == "booked")
+    simulator_remaining = max(0, simulator_total - simulator_completed)
+    simulator_available = max(0, simulator_total - simulator_completed - simulator_reserved)
+    simulator_count = simulator_completed + simulator_reserved
+
     unbilled_charge = sum(int(l.charge_paise or 0) for l in lessons if l.status == "completed" and not l.billed_synced and l.charge_paise > 0)
 
     return {
@@ -294,11 +305,19 @@ def get_usage_summary(db: Session, learner_id: str, enrollment_id: str | None = 
         "consumed": consumed,
         "reservedFuture": reserved_future,
         "remaining": remaining,
+        "available": available,
         "extraCompleted": extra_completed,
         "extraBooked": extra_booked,
         "refresherCount": refresher_count,
         "theoryCount": theory_count,
+        "theoryCompleted": theory_completed,
+        "theoryReserved": theory_reserved,
         "simulatorCount": simulator_count,
+        "simulatorTotal": simulator_total,
+        "simulatorCompleted": simulator_completed,
+        "simulatorReserved": simulator_reserved,
+        "simulatorRemaining": simulator_remaining,
+        "simulatorAvailable": simulator_available,
         "extraPricePaise": extra_price,
         "refresherPricePaise": refresher_price,
         "unbilledChargePaise": unbilled_charge,
@@ -343,6 +362,8 @@ def create_booking(
         start_dt = parse_iso_ist(payload["start"])
         end_dt = parse_iso_ist(payload["end"])
         validate_operating_hours(start_dt, end_dt)
+        if user.role == "learner" and start_dt <= now_ist():
+            raise AppError(422, "INVALID_BOOKING_TIME", "Cannot book a lesson in the past. Please choose a future time slot.")
 
         learner = office.get_learner(payload["learnerId"])
         enrollment = None
@@ -363,13 +384,20 @@ def create_booking(
         if kind in ("road", "extra", "trial") and vehicle_type == "car" and actual_slot_minutes != 45:
             raise AppError(422, "INVALID_DURATION", "Car lessons must be exactly 45 minutes")
 
-        # Entitlement guard for included road lessons
+        # Authoritative eligibility, entitlement & server-calculated pricing guards
         charge_paise = 0
+        has_dl = bool(learner.get("hasDL") or learner.get("hasDl"))
         if kind == "road":
             if not enrollment:
                 raise AppError(422, "ENROLLMENT_REQUIRED", "Standard road lessons require an active enrollment")
+            if enrollment.get("vehicleType") and vehicle_type != enrollment["vehicleType"]:
+                raise AppError(
+                    422,
+                    "VEHICLE_TYPE_MISMATCH",
+                    f"Your {enrollment.get('courseName') or enrollment.get('courseCode')} course covers {enrollment['vehicleType']} lessons only.",
+                )
             usage = get_usage_summary(db, learner["id"], enrollment["id"])
-            if usage["remaining"] - usage["reservedFuture"] <= 0:
+            if usage["available"] <= 0:
                 raise AppError(
                     409,
                     "ENTITLEMENTS_EXHAUSTED",
@@ -377,9 +405,51 @@ def create_booking(
                     details={"extraPricePaise": usage["extraPricePaise"], "usage": usage},
                 )
         elif kind == "extra":
+            if user.role == "learner" and not payload.get("confirmExtraCharge"):
+                raise AppError(
+                    422,
+                    "EXTRA_CHARGE_CONFIRMATION_REQUIRED",
+                    "Please review and explicitly accept the extra paid lesson charge before confirming.",
+                )
             extra_price = int(enrollment.get("extraPricePaise", settings.extra_lesson_price_paise)) if enrollment else settings.extra_lesson_price_paise
             charge_paise = extra_price
+        elif kind == "simulator":
+            if not enrollment:
+                raise AppError(422, "ENROLLMENT_REQUIRED", "Simulator sessions require an active Car or Car + Licence enrollment")
+            usage = get_usage_summary(db, learner["id"], enrollment["id"])
+            if usage["simulatorTotal"] <= 0:
+                raise AppError(
+                    422,
+                    "SIMULATOR_NOT_INCLUDED",
+                    "Simulator sessions are only included in Car Learner and Car + Licence courses.",
+                )
+            if usage["simulatorAvailable"] <= 0:
+                raise AppError(
+                    409,
+                    "SIMULATOR_CREDITS_EXHAUSTED",
+                    f"All {usage['simulatorTotal']} included simulator sessions have already been completed or reserved.",
+                    details={"usage": usage},
+                )
+        elif kind == "theory":
+            if user.role == "learner":
+                if not enrollment:
+                    raise AppError(422, "ENROLLMENT_REQUIRED", "Theory / Road Signs classes require an active course enrollment")
+                if enrollment.get("courseCode") == "REFRESH":
+                    raise AppError(422, "THEORY_NOT_INCLUDED", "Theory classes are not included in the Refresher course.")
         elif kind == "refresher":
+            is_refresher_enr = bool(enrollment and enrollment.get("courseCode") == "REFRESH")
+            if user.role == "learner" and not (is_refresher_enr or has_dl):
+                raise AppError(
+                    422,
+                    "EXISTING_LICENCE_REQUIRED",
+                    "Refresher lessons require an existing valid driving licence.",
+                )
+            if user.role == "learner" and not payload.get("confirmExtraCharge"):
+                raise AppError(
+                    422,
+                    "EXTRA_CHARGE_CONFIRMATION_REQUIRED",
+                    "Please review and explicitly accept the refresher lesson charge before confirming.",
+                )
             ref_price = int(enrollment.get("refresherPricePaise", settings.refresher_lesson_price_paise)) if enrollment else settings.refresher_lesson_price_paise
             charge_paise = ref_price
 
@@ -444,6 +514,7 @@ def create_booking(
             instructor_id=instructor_id,
             vehicle_id=vehicle_id,
             learner_id=learner["id"],
+            kind=kind,
         )
         if conflicts:
             alts = suggest_alternatives(

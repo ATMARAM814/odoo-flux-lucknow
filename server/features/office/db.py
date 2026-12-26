@@ -39,6 +39,10 @@ def create_office_engine(database_url: str) -> Engine:
         kwargs["poolclass"] = NullPool
     elif not is_sqlite:
         kwargs["pool_pre_ping"] = True
+        kwargs["pool_size"] = 2
+        kwargs["max_overflow"] = 3
+        kwargs["pool_timeout"] = 15
+        kwargs["pool_recycle"] = 180
     engine = create_engine(database_url, **kwargs)
     if is_sqlite:
         @event.listens_for(engine, "connect")
@@ -52,7 +56,16 @@ def create_office_engine(database_url: str) -> Engine:
 def init_db(database_url: Optional[str] = None) -> Engine:
     global _engine, _SessionLocal
     url = database_url or get_settings().database_url
-    _engine = create_office_engine(url)
+    shared_engine: Optional[Engine] = None
+    if database_url is None and not url.startswith("sqlite"):
+        try:
+            from app.core.config import settings as core_settings
+            from app.core.database import engine as core_engine
+            if core_settings.database_url == url:
+                shared_engine = core_engine
+        except Exception:
+            shared_engine = None
+    _engine = shared_engine or create_office_engine(url)
     _SessionLocal = sessionmaker(bind=_engine, autocommit=False, autoflush=False, expire_on_commit=False)
     # Import models before create_all
     from . import models  # noqa: F401

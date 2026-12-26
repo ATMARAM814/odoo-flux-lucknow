@@ -33,7 +33,7 @@ LicenceStage = Literal[
 
 def compute_ll_dates(ll_issue_date: date | None, recorded_expiry: date | None) -> tuple[date | None, date | None, str]:
     """
-    Brief rules using calendar dates:
+    Brief rules using calendar dates in Asia/Kolkata:
     - Earliest driving test = issue date + 30 days
     - Expiry = recorded expiry when available, else issue date + 6 calendar months
     """
@@ -41,16 +41,115 @@ def compute_ll_dates(ll_issue_date: date | None, recorded_expiry: date | None) -
         return None, recorded_expiry, "no_ll"
     eligible_date = ll_issue_date + timedelta(days=30)
     effective_expiry = recorded_expiry or (ll_issue_date + relativedelta(months=6))
-    today = date.today()
+    today = datetime.now(IST).date()
     if today > effective_expiry:
         state = "expired"
-    elif (effective_expiry - today).days <= 30:
-        state = "expiring_soon"
     elif today < eligible_date:
         state = "waiting_period"
+    elif (effective_expiry - today).days <= 30:
+        state = "expiring_soon"
     else:
         state = "eligible"
     return eligible_date, effective_expiry, state
+
+
+def _compute_next_action(stage: str, eligibility_state: str, days_waiting: int | None, days_expiry: int | None) -> dict:
+    if eligibility_state == "expired" and stage not in ("driving_test_passed", "permanent_licence_issued"):
+        return {
+            "title": "Learner's Licence Expired",
+            "message": "Your Learner's Licence has expired. Contact the office promptly for renewal assistance before booking a driving test.",
+            "actionLabel": "View Notifications",
+            "actionTo": "/student/notifications",
+            "tone": "rose",
+        }
+    mapping = {
+        "documents_pending": {
+            "title": "Upload Missing Documents",
+            "message": "Upload and sign your required KYC documents so office staff can verify them and start your licence application.",
+            "actionLabel": "Upload Documents",
+            "actionTo": "/student/documents",
+            "tone": "amber",
+        },
+        "documents_collected": {
+            "title": "Await Document Verification",
+            "message": "Your documents have been received and are being reviewed by office staff.",
+            "actionLabel": "View Documents",
+            "actionTo": "/student/documents",
+            "tone": "sky",
+        },
+        "ll_application": {
+            "title": "Learner's Licence Application in Progress",
+            "message": "Contact the office for updates on your Learner's Licence application submission.",
+            "actionLabel": "Contact Support",
+            "actionTo": "/student/support",
+            "tone": "sky",
+        },
+        "ll_test_scheduled": {
+            "title": "Prepare for Learner's Licence Test",
+            "message": "Practice road signs and traffic rules with Mock Tests before your LL test date.",
+            "actionLabel": "Take Mock Test",
+            "actionTo": "/student/mock-tests",
+            "tone": "teal",
+        },
+        "ll_issued": {
+            "title": "Waiting Period Started",
+            "message": f"{days_waiting} day(s) remaining before you are eligible for the RTO driving test."
+            if days_waiting and days_waiting > 0
+            else "You have completed the 30-day waiting period. Contact the office to schedule your RTO driving test.",
+            "actionLabel": "Book Practical Lesson",
+            "actionTo": "/student/book",
+            "tone": "teal",
+        },
+        "waiting_period": {
+            "title": "Waiting Period in Progress",
+            "message": f"{days_waiting} day(s) left in the mandatory 30-day waiting period after LL issuance. Keep practising driving!",
+            "actionLabel": "Book Practical Lesson",
+            "actionTo": "/student/book",
+            "tone": "sky",
+        },
+        "eligible_for_test": {
+            "title": "Eligible for RTO Driving Test",
+            "message": "You meet the 30-day waiting period requirement. Contact the office to schedule your RTO driving test appointment.",
+            "actionLabel": "Request Assistance",
+            "actionTo": "/student/support",
+            "tone": "emerald",
+        },
+        "driving_test_scheduled": {
+            "title": "RTO Driving Test Scheduled",
+            "message": "Arrive on time with your original Learner's Licence and ID proof. Review your appointment details below.",
+            "actionLabel": "View Schedule",
+            "actionTo": "/student/schedule",
+            "tone": "emerald",
+        },
+        "driving_test_failed": {
+            "title": "Additional Practice Recommended",
+            "message": "Book extra practical lessons to strengthen weak areas, then contact the office for retest scheduling.",
+            "actionLabel": "Book Extra Lesson",
+            "actionTo": "/student/book",
+            "tone": "amber",
+        },
+        "driving_test_passed": {
+            "title": "Driving Test Passed!",
+            "message": "Congratulations! Your permanent licence issuance is being processed.",
+            "actionLabel": "Share Feedback",
+            "actionTo": "/student/support",
+            "tone": "emerald",
+        },
+        "permanent_licence_issued": {
+            "title": "Permanent Licence Issued",
+            "message": "Your driving licence journey is complete. Drive safely!",
+            "actionLabel": "View Profile",
+            "actionTo": "/student/profile",
+            "tone": "emerald",
+        },
+    }
+    return mapping.get(stage, {
+        "title": "Check With Office",
+        "message": "Contact the office for your latest driving licence status.",
+        "actionLabel": "Contact Support",
+        "actionTo": "/student/support",
+        "tone": "slate",
+    })
 
 
 class LicenceCaseCreate(CamelModel):
@@ -80,7 +179,12 @@ class LicenceCaseUpdate(CamelModel):
     notes: str | None = None
 
 
-def _serialize_case(db: Session, c: LicenceCase) -> dict:
+def _serialize_case(
+    db: Session,
+    c: LicenceCase,
+    *,
+    attempts_override: list[DrivingTestAttempt] | None = None,
+) -> dict:
     office = get_office_adapter()
     ops = get_operations_adapter()
     learner = office.get_learner(c.learner_id) or {}
@@ -89,12 +193,35 @@ def _serialize_case(db: Session, c: LicenceCase) -> dict:
     eligible_date, effective_expiry, eligibility_state = compute_ll_dates(
         c.ll_issue_date, c.ll_recorded_expiry_date
     )
+    today = datetime.now(IST).date()
+    days_waiting = max(0, (eligible_date - today).days) if eligible_date else None
+    days_expiry = (effective_expiry - today).days if effective_expiry else None
     attempts = (
-        db.query(DrivingTestAttempt)
+        attempts_override
+        if attempts_override is not None
+        else db.query(DrivingTestAttempt)
         .filter(DrivingTestAttempt.learner_id == c.learner_id)
         .order_by(DrivingTestAttempt.attempt_no.asc())
         .all()
     )
+    serialized_attempts = [
+        {
+            "id": a.id,
+            "attemptNo": a.attempt_no,
+            "testDate": a.test_date.isoformat(),
+            "testTime": a.test_time,
+            "rtoReference": a.rto_reference,
+            "practisedVehicleId": a.practised_vehicle_id,
+            "reservedVehicleId": a.reserved_vehicle_id,
+            "vehicleReservationStatus": a.vehicle_reservation_status,
+            "result": a.result,
+            "recommendedExtraLessons": a.recommended_extra_lessons,
+            "recommendedNextCourse": a.recommended_next_course,
+            "examinerNotes": a.examiner_notes,
+        }
+        for a in attempts
+    ]
+    next_action = _compute_next_action(c.stage, eligibility_state, days_waiting, days_expiry)
     return {
         "id": c.id,
         "learnerId": c.learner_id,
@@ -109,14 +236,18 @@ def _serialize_case(db: Session, c: LicenceCase) -> dict:
         "llRecordedExpiryDate": c.ll_recorded_expiry_date.isoformat() if c.ll_recorded_expiry_date else None,
         "earliestTestDate": eligible_date.isoformat() if eligible_date else None,
         "effectiveExpiryDate": effective_expiry.isoformat() if effective_expiry else None,
+        "daysRemainingWaiting": days_waiting,
+        "daysRemainingExpiry": days_expiry,
         "eligibilityState": eligibility_state,
+        "nextAction": next_action,
         "llTestDate": c.ll_test_date.isoformat() if c.ll_test_date else None,
         "rtoReference": c.rto_reference,
         "practisedVehicleId": practised,
         "nextTestDate": c.next_test_date.isoformat() if c.next_test_date else None,
         "permanentLicenceNumber": c.permanent_licence_number,
         "permanentIssueDate": c.permanent_issue_date.isoformat() if c.permanent_issue_date else None,
-        "attemptCount": len(attempts),
+        "attemptCount": len(serialized_attempts),
+        "attempts": serialized_attempts,
         "notes": c.notes,
     }
 
@@ -153,7 +284,22 @@ def list_licence_cases(
     cases = q.order_by(LicenceCase.learner_id).all()
     if user.role in ("learner", "parent"):
         cases = [c for c in cases if can_access_learner(user, c.learner_id)]
-    return [_serialize_case(db, c) for c in cases]
+    # Pre-fetch all DrivingTestAttempt rows in one query (eliminates N+1)
+    learner_ids = [c.learner_id for c in cases]
+    attempts_by_learner: dict[str, list[DrivingTestAttempt]] = {}
+    if learner_ids:
+        all_attempts = (
+            db.query(DrivingTestAttempt)
+            .filter(DrivingTestAttempt.learner_id.in_(learner_ids))
+            .order_by(DrivingTestAttempt.attempt_no.asc())
+            .all()
+        )
+        for a in all_attempts:
+            attempts_by_learner.setdefault(a.learner_id, []).append(a)
+    return [
+        _serialize_case(db, c, attempts_override=attempts_by_learner.get(c.learner_id, []))
+        for c in cases
+    ]
 
 
 @router.get("/licences/{learner_id}")

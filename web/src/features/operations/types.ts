@@ -111,11 +111,19 @@ export interface UsageSummary {
   consumed: number
   reservedFuture: number
   remaining: number
+  available?: number
   extraCompleted: number
   extraBooked: number
   refresherCount: number
   theoryCount: number
+  theoryCompleted?: number
+  theoryReserved?: number
   simulatorCount: number
+  simulatorTotal?: number
+  simulatorCompleted?: number
+  simulatorReserved?: number
+  simulatorRemaining?: number
+  simulatorAvailable?: number
   extraPricePaise: number
   refresherPricePaise: number
   unbilledChargePaise: number

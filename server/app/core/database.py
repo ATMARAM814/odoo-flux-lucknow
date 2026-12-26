@@ -23,6 +23,10 @@ else:
         kwargs["poolclass"] = NullPool
     else:
         kwargs["pool_pre_ping"] = True
+        kwargs["pool_size"] = 2
+        kwargs["max_overflow"] = 3
+        kwargs["pool_timeout"] = 15
+        kwargs["pool_recycle"] = 180
 
 engine = create_engine(db_url, **kwargs)
 

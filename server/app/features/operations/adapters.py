@@ -54,6 +54,7 @@ MOCK_LEARNERS: dict[str, dict[str, Any]] = {
         "preference": {"preferredGender": None, "preferredTime": "07:00"},
         "documentStatus": "verified",
         "hasLL": True,
+        "hasDL": False,
         "linkedParentUserIds": ["U-P01"],
     },
     "L02": {
@@ -102,6 +103,7 @@ MOCK_LEARNERS: dict[str, dict[str, Any]] = {
         "preference": {"preferredGender": None, "preferredTime": "07:00"},
         "documentStatus": "verified",
         "hasLL": True,
+        "hasDL": True,
         "linkedParentUserIds": [],
     },
 }

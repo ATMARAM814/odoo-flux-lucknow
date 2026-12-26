@@ -12,6 +12,9 @@ interface Props {
   onOpenLearner: (learnerId: string) => void;
 }
 
+const getTodayIst = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
 export function EnquiriesPage({ onOpenLearner }: Props) {
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -45,7 +48,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
     pickupLocation: "",
     instructorPreference: "any",
     trialRequired: false,
-    followUpDate: "",
+    followUpDate: getTodayIst(),
     notes: "",
   });
 
@@ -93,6 +96,8 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
     load();
   }, [stageFilter, sourceFilter, sort]);
 
+  const todayIso = getTodayIst();
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -104,8 +109,12 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
       setPhoneError("Please enter a valid 10-digit mobile number.");
       return;
     }
-    if (!form.followUpDate && form.followUpDate) {
+    if (!form.followUpDate) {
       setFollowUpError("Follow-up date is required.");
+      return;
+    }
+    if (form.followUpDate < todayIso) {
+      setFollowUpError("Follow-up date must be today or a future date.");
       return;
     }
 
@@ -131,7 +140,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
         pickupLocation: "",
         instructorPreference: "any",
         trialRequired: false,
-        followUpDate: "",
+        followUpDate: getTodayIst(),
         notes: "",
       });
       setNotice(`Created enquiry ${created.id} with learner ID ${created.learnerId}.`);
@@ -287,7 +296,16 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
       <div className="fg-card">
         <div className="fg-card-head">
           <h2>Enquiry & CRM Pipeline</h2>
-          <button className="fg-btn fg-btn-primary" onClick={() => setShowCreate(true)}>
+          <button
+            className="fg-btn fg-btn-primary"
+            onClick={() => {
+              const today = getTodayIst();
+              setForm((f) => ({ ...f, followUpDate: today }));
+              setFollowUpError(null);
+              setPhoneError(null);
+              setShowCreate(true);
+            }}
+          >
             <Plus size={15} /> New Enquiry
           </button>
         </div>
@@ -480,6 +498,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
                   className="fg-input"
                   type="date"
                   required
+                  min={todayIso}
                   value={form.followUpDate}
                   onChange={(e) => {
                     setForm({ ...form, followUpDate: e.target.value });

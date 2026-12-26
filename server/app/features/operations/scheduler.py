@@ -21,11 +21,14 @@ from app.features.operations.models import Instructor, InstructorLeave, Instruct
 
 ACTIVE_SLOT_STATUSES = ("booked", "completed")
 VEHICLE_REQUIRED_KINDS = {"trial", "road", "extra", "refresher", "rto"}
+THEORY_GROUP_CAPACITY = 12
 
 
 def default_duration_for(kind: str, vehicle_type: str) -> int:
     if kind == "refresher":
         return 60
+    if kind in ("theory", "simulator"):
+        return 45
     if vehicle_type == "scooter":
         return 30
     return 45
@@ -96,6 +99,7 @@ def check_resource_conflicts(
     vehicle_id: str | None,
     learner_id: str | None,
     exclude_lesson_id: str | None = None,
+    kind: str = "road",
 ) -> list[str]:
     """Returns a list of human-readable conflict codes if any resource overlaps [start, end)."""
     s_utc = to_utc_naive(start_dt)
@@ -111,9 +115,17 @@ def check_resource_conflicts(
         base_q = base_q.filter(Lesson.id != exclude_lesson_id)
 
     if instructor_id:
-        hit = base_q.filter(Lesson.instructor_id == instructor_id).first()
-        if hit:
-            conflicts.append(f"INSTRUCTOR_CONFLICT:{instructor_id} booked on {hit.id}")
+        ins_hits = base_q.filter(Lesson.instructor_id == instructor_id).all()
+        if kind == "theory":
+            # Group theory sessions share an instructor up to THEORY_GROUP_CAPACITY,
+            # but cannot overlap an exclusive non-theory lesson.
+            non_theory = [h for h in ins_hits if h.kind != "theory"]
+            if non_theory:
+                conflicts.append(f"INSTRUCTOR_CONFLICT:{instructor_id} booked on {non_theory[0].id}")
+            elif len(ins_hits) >= THEORY_GROUP_CAPACITY:
+                conflicts.append(f"THEORY_CAPACITY_FULL:{instructor_id} ({THEORY_GROUP_CAPACITY}/{THEORY_GROUP_CAPACITY})")
+        elif ins_hits:
+            conflicts.append(f"INSTRUCTOR_CONFLICT:{instructor_id} booked on {ins_hits[0].id}")
 
     if vehicle_id:
         hit = base_q.filter(Lesson.vehicle_id == vehicle_id).first()
@@ -141,11 +153,18 @@ def find_available_slots(
     learner_id: str | None = None,
     step_min: int | None = None,
     limit: int = 80,
+    skip_past: bool = False,
 ) -> list[dict]:
     """Returns valid, conflict-free (start, end, vehicleId, instructorId) combinations."""
+    from app.core.time_utils import now_ist
+
     settings = get_settings()
     dur = duration_min or default_duration_for(kind, vehicle_type)
     step = step_min or dur  # Adjacent grid matching lesson duration
+
+    current_ist = now_ist()
+    if skip_past and date_str < current_ist.date().isoformat():
+        return []
 
     instructors_q = db.query(Instructor).filter(Instructor.status == "active")
     if instructor_id:
@@ -201,6 +220,9 @@ def find_available_slots(
     cursor = day_start
     while cursor + timedelta(minutes=dur) <= day_end:
         slot_end = cursor + timedelta(minutes=dur)
+        if skip_past and date_str == current_ist.date().isoformat() and cursor <= current_ist:
+            cursor += timedelta(minutes=step)
+            continue
         s_utc = to_utc_naive(cursor)
         e_utc = to_utc_naive(slot_end)
 
@@ -219,7 +241,15 @@ def find_available_slots(
                 continue
             if any(lv.instructor_id == ins.id and lv.start_dt < e_utc and lv.end_dt > s_utc for lv in leaves):
                 continue
-            if any(l.instructor_id == ins.id and l.scheduled_start < e_utc and l.scheduled_end > s_utc for l in booked_lessons):
+            ins_overlapping = [
+                l for l in booked_lessons
+                if l.instructor_id == ins.id and l.scheduled_start < e_utc and l.scheduled_end > s_utc
+            ]
+            if kind == "theory":
+                # Allow group theory classes up to THEORY_GROUP_CAPACITY if no non-theory overlap
+                if any(l.kind != "theory" for l in ins_overlapping) or len(ins_overlapping) >= THEORY_GROUP_CAPACITY:
+                    continue
+            elif ins_overlapping:
                 continue
             free_instructors.append((ins, shift_type))
 

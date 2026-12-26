@@ -5,6 +5,7 @@ import type { LearnerOverview } from "../types";
 import { formatDate, formatINR, formatLabel } from "../utils";
 import { SignaturePad } from "../components/SignaturePad";
 import { StatusBadge } from "../components/StatusBadge";
+import { Modal } from "../components/Modal";
 
 interface Props {
   learnerId: string;
@@ -22,6 +23,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
   const [docType, setDocType] = useState("id_proof");
   const [docTitle, setDocTitle] = useState("");
   const [docFile, setDocFile] = useState<File | null>(null);
+  const [verifyTarget, setVerifyTarget] = useState<{ id: string; title: string } | null>(null);
   const [parentUserId, setParentUserId] = useState("");
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
@@ -81,10 +83,11 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
     }
   };
 
-  const handleVerify = async (docId: string, status: "verified" | "rejected") => {
+  const handleVerify = async (docId: string, status: "verified" | "rejected", adminSig?: string) => {
     try {
-      await officeApi.verifyDocument(docId, status);
-      setNotice(`Document marked ${status}.`);
+      await officeApi.verifyDocument(docId, status, undefined, adminSig);
+      setVerifyTarget(null);
+      setNotice(status === "verified" ? "Document verified with your approval signature." : "Document marked rejected.");
       load();
     } catch (err: any) {
       setError(err.message);
@@ -371,8 +374,8 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
                       <td>
                         {d.status !== "verified" && (
                           <div style={{ display: "flex", gap: 6 }}>
-                            <button className="fg-btn fg-btn-sm" onClick={() => handleVerify(d.id, "verified")}>
-                              <ShieldCheck size={13} /> Verify
+                            <button className="fg-btn fg-btn-primary fg-btn-sm" onClick={() => setVerifyTarget({ id: d.id, title: d.title })}>
+                              <ShieldCheck size={13} /> Sign &amp; Verify
                             </button>
                             <button className="fg-btn fg-btn-sm" onClick={() => handleVerify(d.id, "rejected")}>
                               Reject
@@ -567,6 +570,19 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
           </div>
         )}
       </div>
+
+      {verifyTarget && (
+        <Modal title={`Admin Approval Signature — ${verifyTarget.title}`} onClose={() => setVerifyTarget(null)} maxWidth={520}>
+          <p style={{ marginTop: 0, fontSize: 13, color: "var(--fg-muted)" }}>
+            Draw your signature below to approve and verify this document. Your approval signature will be saved permanently with a timestamp.
+          </p>
+          <SignaturePad
+            onSave={async (dataUrl) => {
+              await handleVerify(verifyTarget.id, "verified", dataUrl);
+            }}
+          />
+        </Modal>
+      )}
     </div>
   );
 }

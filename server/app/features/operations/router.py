@@ -462,6 +462,7 @@ def get_available_slots(
         vehicle_id=vehicleId,
         instructor_id=instructorId,
         learner_id=learnerId,
+        skip_past=(_user.role == "learner"),
     )
 
 

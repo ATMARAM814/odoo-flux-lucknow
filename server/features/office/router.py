@@ -87,6 +87,12 @@ from .services import (
 router = APIRouter(prefix="/api/v1/office", tags=["office"])
 
 ALLOWED_UPLOAD_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def today_ist() -> date:
+    """Return today's calendar date in Asia/Kolkata (+05:30)."""
+    return datetime.now(IST).date()
 
 
 def _can_access_learner(db: Session, user: UserContext, learner_id: str) -> bool:
@@ -248,7 +254,13 @@ def create_enquiry(
     db: Session = Depends(get_db),
     user: UserContext = Depends(require_roles({"admin", "staff"})),
 ):
-    enq_date = payload.enquiry_date or get_settings().demo_date
+    enq_date = payload.enquiry_date or today_ist()
+    if payload.follow_up_date is not None and payload.follow_up_date < today_ist():
+        raise OfficeError(
+            422,
+            "INVALID_FOLLOW_UP_DATE",
+            "Follow-up date must be today or a future date.",
+        )
     learner_id: Optional[str] = None
 
     if payload.create_learner:
@@ -332,6 +344,14 @@ def update_enquiry(
 
     old_stage = enq.stage
     updates = payload.model_dump(exclude_unset=True)
+    # Preserve historical overdue follow-ups unless staff actively changes the date to a new past date
+    if "follow_up_date" in updates and updates["follow_up_date"] is not None:
+        if updates["follow_up_date"] != enq.follow_up_date and updates["follow_up_date"] < today_ist():
+            raise OfficeError(
+                422,
+                "INVALID_FOLLOW_UP_DATE",
+                "Follow-up date must be today or a future date.",
+            )
     for k, v in updates.items():
         setattr(enq, k, v)
 
@@ -995,6 +1015,25 @@ def verify_document(
     if payload.notes is not None:
         doc.notes = payload.notes
     if payload.status == "verified":
+        if payload.admin_signature_data_url:
+            if not payload.admin_signature_data_url.startswith("data:image/"):
+                raise OfficeError(422, "INVALID_SIGNATURE", "Admin approval signature must be a valid image.")
+            admin_sig = Document(
+                id=new_id("ASIG"),
+                learner_id=doc.learner_id,
+                doc_type="admin_verification_signature",
+                title=f"Admin Approval Signature — {doc.title}",
+                status="verified",
+                file_name=f"{doc.id}_admin_approval.png",
+                mime_type="image/png",
+                size_bytes=len(payload.admin_signature_data_url),
+                signature_data_url=payload.admin_signature_data_url,
+                signed_at=datetime.now(timezone.utc),
+                verified_by=user.user_id,
+                verified_at=datetime.now(timezone.utc),
+                notes=f"Approved document {doc.id} ({doc.title})",
+            )
+            db.add(admin_sig)
         doc.verified_by = user.user_id
         doc.verified_at = datetime.now(timezone.utc)
     refresh_learner_document_status(db, doc.learner_id)
@@ -1121,6 +1160,23 @@ def create_invoice(
     db.flush()
 
     for it in payload.items:
+        # Block creating duplicate base course invoices for the same enrollment
+        if it.category == "course" and enr is not None:
+            existing_course_item = db.execute(
+                select(InvoiceItem)
+                .join(Invoice, Invoice.id == InvoiceItem.invoice_id)
+                .where(
+                    Invoice.enrollment_id == enr.id,
+                    Invoice.status != "void",
+                    InvoiceItem.category == "course",
+                )
+            ).scalar_one_or_none()
+            if existing_course_item:
+                raise OfficeError(
+                    409,
+                    "DUPLICATE_COURSE_INVOICE",
+                    f"A base course invoice already exists for enrollment '{enr.id}'.",
+                )
         _add_item_with_guards(db, inv, enr, it)
 
     recalculate_invoice(db, inv)
@@ -1205,8 +1261,14 @@ def record_payment(
         raise OfficeError(404, "INVOICE_NOT_FOUND", f"Invoice '{invoice_id}' not found.")
     if inv.status == "void":
         raise OfficeError(409, "INVOICE_VOID", "Cannot record payment against a void invoice.")
+    if inv.due_paise <= 0 or inv.status == "paid":
+        raise OfficeError(409, "INVOICE_ALREADY_PAID", "This invoice is already fully paid.")
     if payload.amount_paise <= 0:
         raise OfficeError(422, "INVALID_AMOUNT", "Payment amount must be greater than zero.")
+    if payload.received_at is not None:
+        pay_date_ist = payload.received_at.astimezone(IST).date() if payload.received_at.tzinfo else payload.received_at.date()
+        if pay_date_ist > today_ist():
+            raise OfficeError(422, "INVALID_PAYMENT_DATE", "Payment date cannot be in the future.")
 
     # Idempotency check by payment column as well
     if idempotency_key:
@@ -1273,8 +1335,14 @@ def student_pay_invoice(
 
     if inv.status == "void":
         raise OfficeError(409, "INVOICE_VOID", "Cannot pay a void invoice.")
+    if inv.due_paise <= 0 or inv.status == "paid":
+        raise OfficeError(409, "INVOICE_ALREADY_PAID", "This invoice is already fully paid.")
     if payload.amount_paise <= 0:
         raise OfficeError(422, "INVALID_AMOUNT", "Payment amount must be greater than zero.")
+    if payload.received_at is not None:
+        pay_date_ist = payload.received_at.astimezone(IST).date() if payload.received_at.tzinfo else payload.received_at.date()
+        if pay_date_ist > today_ist():
+            raise OfficeError(422, "INVALID_PAYMENT_DATE", "Payment date cannot be in the future.")
     if idempotency_key:
         existing_pay = db.execute(
             select(Payment).where(Payment.idempotency_key == idempotency_key)

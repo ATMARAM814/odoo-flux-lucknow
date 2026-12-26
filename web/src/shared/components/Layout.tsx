@@ -127,13 +127,13 @@ export function Layout({
     {
       label: 'Office & Billing',
       items: [
-        { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/enquiries', label: 'Enquiries & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/students', label: 'Students & Docs', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
-        { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/billing', label: 'Billing & Payments', icon: <CreditCard className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/payroll', label: 'Instructor Payroll', icon: <Wallet className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/office/enquiries', label: 'Enquiries & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/office/students', label: 'Students & Docs', icon: <Users className="h-4 w-4" />, roles: ['staff', 'parent'] },
+        { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/office/billing', label: 'Billing & Payments', icon: <CreditCard className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/office/payroll', label: 'Instructor Payroll', icon: <Wallet className="h-4 w-4" />, roles: ['staff'] },
       ],
     },
     {

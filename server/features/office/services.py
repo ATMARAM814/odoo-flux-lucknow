@@ -500,51 +500,62 @@ def create_enrollment_with_snapshot(
             db.flush()
 
     if create_invoice and not course.is_pay_per_lesson:
-        settings = get_or_create_settings(db)
-        inv = Invoice(
-            id=new_id("INV"),
-            invoice_number=generate_invoice_number(db, enrolled_on),
-            learner_id=learner.id,
-            enrollment_id=enr.id,
-            issue_date=enrolled_on,
-            due_date=enrolled_on + timedelta(days=30),
-            discount_paise=discount_paise,
-            gst_rate_bps=settings.gst_rate_bps,
-            gst_inclusive=settings.gst_inclusive,
-            notes=f"Auto-generated on enrollment {enr.id} ({course.code})",
-        )
-        db.add(inv)
-        db.flush()
+        # Guard against generating duplicate base course invoices for the same enrollment
+        existing_base = db.execute(
+            select(InvoiceItem)
+            .join(Invoice, Invoice.id == InvoiceItem.invoice_id)
+            .where(
+                Invoice.enrollment_id == enr.id,
+                Invoice.status != "void",
+                InvoiceItem.category == "course",
+            )
+        ).scalar_one_or_none()
+        if not existing_base:
+            settings = get_or_create_settings(db)
+            inv = Invoice(
+                id=new_id("INV"),
+                invoice_number=generate_invoice_number(db, enrolled_on),
+                learner_id=learner.id,
+                enrollment_id=enr.id,
+                issue_date=enrolled_on,
+                due_date=enrolled_on + timedelta(days=30),
+                discount_paise=discount_paise,
+                gst_rate_bps=settings.gst_rate_bps,
+                gst_inclusive=settings.gst_inclusive,
+                notes=f"Auto-generated on enrollment {enr.id} ({course.code})",
+            )
+            db.add(inv)
+            db.flush()
 
-        course_item = InvoiceItem(
-            id=new_id("ITM"),
-            invoice_id=inv.id,
-            category="course",
-            description=f"{course.name} ({course.code}) — {course.included_lessons} lessons × {course.duration_min} min",
-            quantity=1,
-            unit_price_paise=course.price_paise,
-            amount_paise=course.price_paise,
-            is_govt_fee=False,
-            is_taxable=True,
-            course_code_ref=course.code,
-        )
-        db.add(course_item)
-
-        if govt_fee_paise > 0:
-            govt_item = InvoiceItem(
+            course_item = InvoiceItem(
                 id=new_id("ITM"),
                 invoice_id=inv.id,
-                category="govt_fee",
-                description="Government RTO Licence / Test Fee (Pass-through)",
+                category="course",
+                description=f"{course.name} ({course.code}) — {course.included_lessons} lessons × {course.duration_min} min",
                 quantity=1,
-                unit_price_paise=govt_fee_paise,
-                amount_paise=govt_fee_paise,
-                is_govt_fee=True,
-                is_taxable=False,
+                unit_price_paise=course.price_paise,
+                amount_paise=course.price_paise,
+                is_govt_fee=False,
+                is_taxable=True,
+                course_code_ref=course.code,
             )
-            db.add(govt_item)
+            db.add(course_item)
 
-        recalculate_invoice(db, inv)
+            if govt_fee_paise > 0:
+                govt_item = InvoiceItem(
+                    id=new_id("ITM"),
+                    invoice_id=inv.id,
+                    category="govt_fee",
+                    description="Government RTO Licence / Test Fee (Pass-through)",
+                    quantity=1,
+                    unit_price_paise=govt_fee_paise,
+                    amount_paise=govt_fee_paise,
+                    is_govt_fee=True,
+                    is_taxable=False,
+                )
+                db.add(govt_item)
+
+            recalculate_invoice(db, inv)
 
     return enr
 

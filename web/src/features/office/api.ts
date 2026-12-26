@@ -115,10 +115,15 @@ export const officeApi = {
     fd.append("file", file);
     return req<DocumentRecord>(`/learners/${learnerId}/documents`, { method: "POST", body: fd });
   },
-  verifyDocument: (docId: string, status: "received" | "verified" | "rejected", notes?: string) =>
+  verifyDocument: (
+    docId: string,
+    status: "received" | "verified" | "rejected",
+    notes?: string,
+    adminSignatureDataUrl?: string
+  ) =>
     req<DocumentRecord>(`/documents/${docId}/verify`, {
       method: "PATCH",
-      body: JSON.stringify({ status, notes }),
+      body: JSON.stringify({ status, notes, adminSignatureDataUrl }),
     }),
   saveSignature: (learnerId: string, signatureDataUrl: string, signerName?: string) =>
     req<DocumentRecord>(`/learners/${learnerId}/signature`, {

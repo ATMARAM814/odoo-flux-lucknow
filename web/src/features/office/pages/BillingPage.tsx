@@ -1,49 +1,48 @@
 import React, { useEffect, useState } from "react";
-import { CreditCard, Plus, Printer, RefreshCw, Settings } from "lucide-react";
+import { Banknote, Bell, Printer, RefreshCw, Search, Settings } from "lucide-react";
 import { officeApi } from "../api";
-import type { Invoice, Learner, OfficeSettings } from "../types";
+import type { Invoice, OfficeSettings } from "../types";
 import { formatDate, formatINR, formatLabel, makeIdemKey } from "../utils";
 import { Modal } from "../components/Modal";
 import { StatusBadge } from "../components/StatusBadge";
 
+const getTodayIst = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
 export function BillingPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [learners, setLearners] = useState<Learner[]>([]);
   const [settings, setSettings] = useState<OfficeSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
   const [payTarget, setPayTarget] = useState<Invoice | null>(null);
   const [printTarget, setPrintTarget] = useState<Invoice | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  const [showNewInvoice, setShowNewInvoice] = useState(false);
 
-  const [payForm, setPayForm] = useState({ amountRupees: "", method: "upi", reference: "", notes: "" });
-  const [gstForm, setGstForm] = useState({ gstPercent: "18", gstInclusive: false, extraRupees: "450" });
-  const [invForm, setInvForm] = useState({
-    learnerId: "",
-    category: "extra_lesson",
-    description: "Extra Driving Lesson (45 min)",
-    amountRupees: "450",
-    govtFeeRupees: "0",
+  const todayIst = getTodayIst();
+  const [payForm, setPayForm] = useState({
+    amountRupees: "",
+    method: "upi",
+    reference: "",
+    paymentDate: todayIst,
     notes: "",
   });
+  const [gstForm, setGstForm] = useState({ gstPercent: "18", gstInclusive: false, extraRupees: "450" });
 
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [invData, setData, learnerData] = await Promise.all([
+      const [invData, setData] = await Promise.all([
         officeApi.listInvoices(),
         officeApi.getSettings().catch(() => null),
-        officeApi.listLearners().catch(() => []),
       ]);
       setInvoices(invData);
-      setLearners(learnerData);
-      if (!invForm.learnerId && learnerData.length) {
-        setInvForm((f) => ({ ...f, learnerId: learnerData[0].id }));
-      }
       if (setData) {
         setSettings(setData);
         setGstForm({
@@ -63,6 +62,18 @@ export function BillingPage() {
     load();
   }, []);
 
+  const openPayModal = (inv: Invoice) => {
+    setError(null);
+    setPayForm({
+      amountRupees: String((inv.duePaise / 100).toFixed(2).replace(/\.00$/, "")),
+      method: "upi",
+      reference: "",
+      paymentDate: getTodayIst(),
+      notes: "",
+    });
+    setPayTarget(inv);
+  };
+
   const handleSyncCharges = async () => {
     setError(null);
     try {
@@ -80,17 +91,36 @@ export function BillingPage() {
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payTarget) return;
+    if (!payTarget || submitting) return;
     setError(null);
+
+    const amountPaise = Math.round(Number(payForm.amountRupees) * 100);
+    if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+      setError("Payment amount must be greater than zero.");
+      return;
+    }
+    if (amountPaise > payTarget.duePaise) {
+      setError(`Payment cannot exceed remaining balance of ${formatINR(payTarget.duePaise)}.`);
+      return;
+    }
+    if (payForm.paymentDate && payForm.paymentDate > getTodayIst()) {
+      setError("Payment date cannot be in the future.");
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      const amountPaise = Math.round(Number(payForm.amountRupees) * 100);
+      const receivedAt = payForm.paymentDate
+        ? `${payForm.paymentDate}T12:00:00+05:30`
+        : undefined;
       const p = await officeApi.recordPayment(
         payTarget.id,
         {
           amountPaise,
           method: payForm.method,
-          reference: payForm.reference || null,
-          notes: payForm.notes || null,
+          reference: payForm.reference.trim() || null,
+          receivedAt,
+          notes: payForm.notes.trim() || null,
         },
         makeIdemKey(`pay-${payTarget.id}`)
       );
@@ -99,6 +129,8 @@ export function BillingPage() {
       load();
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -118,41 +150,15 @@ export function BillingPage() {
     }
   };
 
-  const handleCreateInvoice = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    try {
-      const items: any[] = [
-        {
-          category: invForm.category,
-          description: invForm.description.trim(),
-          quantity: 1,
-          unitPricePaise: Math.round(Number(invForm.amountRupees) * 100),
-        },
-      ];
-      const govtPaise = Math.round(Number(invForm.govtFeeRupees || 0) * 100);
-      if (govtPaise > 0) {
-        items.push({
-          category: "govt_fee",
-          description: "Government RTO Fee (Pass-through)",
-          quantity: 1,
-          unitPricePaise: govtPaise,
-          isGovtFee: true,
-          isTaxable: false,
-        });
-      }
-      const created = await officeApi.createInvoice({
-        learnerId: invForm.learnerId,
-        items,
-        notes: invForm.notes || null,
-      });
-      setShowNewInvoice(false);
-      setNotice(`Created invoice ${created.invoiceNumber} (${formatINR(created.totalPaise)}).`);
-      load();
-    } catch (err: any) {
-      setError(err.message);
+  const filteredInvoices = invoices.filter((inv) => {
+    if (statusFilter && inv.status !== statusFilter) return false;
+    if (q.trim()) {
+      const needle = q.trim().toLowerCase();
+      const hay = `${inv.invoiceNumber} ${inv.learnerId} ${inv.learnerName || ""} ${inv.issueDate}`.toLowerCase();
+      if (!hay.includes(needle)) return false;
     }
-  };
+    return true;
+  });
 
   const totalBilled = invoices.reduce((s, i) => s + i.totalPaise, 0);
   const totalCollected = invoices.reduce((s, i) => s + i.paidPaise, 0);
@@ -161,8 +167,18 @@ export function BillingPage() {
 
   return (
     <div>
-      {error && <div className="fg-alert fg-alert-error">{error}</div>}
-      {notice && <div className="fg-alert fg-alert-ok">{notice}</div>}
+      {error && (
+        <div className="fg-alert fg-alert-error">
+          <span>{error}</span>
+          <button className="fg-btn fg-btn-sm" onClick={() => setError(null)}>Dismiss</button>
+        </div>
+      )}
+      {notice && (
+        <div className="fg-alert fg-alert-ok">
+          <span>{notice}</span>
+          <button className="fg-btn fg-btn-sm" onClick={() => setNotice(null)}>Dismiss</button>
+        </div>
+      )}
 
       <div className="fg-grid-4">
         <div className="fg-kpi">
@@ -189,14 +205,11 @@ export function BillingPage() {
             <h2>Invoices & Payments</h2>
             {settings && (
               <div style={{ fontSize: 12, color: "var(--fg-muted)", marginTop: 2 }}>
-                Policy: GST {settings.gstRateBps / 100}% ({settings.gstInclusive ? "inclusive" : "exclusive"}) · Default Extra: {formatINR(settings.extraLessonPricePaise)}
+                Policy for new charges: GST {settings.gstRateBps / 100}% ({settings.gstInclusive ? "inclusive" : "exclusive"}) · Default Extra: {formatINR(settings.extraLessonPricePaise)}
               </div>
             )}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button className="fg-btn fg-btn-primary" onClick={() => setShowNewInvoice(true)}>
-              <Plus size={14} /> New Invoice
-            </button>
             <button className="fg-btn" onClick={handleSyncCharges}>
               <RefreshCw size={14} /> Sync Extra / Refresher Charges
             </button>
@@ -206,8 +219,37 @@ export function BillingPage() {
           </div>
         </div>
 
+        <div className="fg-toolbar">
+          <div style={{ position: "relative", flex: "1 1 220px", maxWidth: 320 }}>
+            <input
+              className="fg-input"
+              placeholder="Search learner, ID, invoice #..."
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
+          <select
+            className="fg-select"
+            style={{ width: 155 }}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="">All statuses</option>
+            <option value="unpaid">Unpaid</option>
+            <option value="partial">Partial</option>
+            <option value="paid">Paid</option>
+          </select>
+          {(q || statusFilter) && (
+            <button className="fg-btn fg-btn-sm" onClick={() => { setQ(""); setStatusFilter(""); }}>
+              <Search size={13} /> Clear
+            </button>
+          )}
+        </div>
+
         {loading ? (
           <div className="fg-empty">Loading invoices...</div>
+        ) : filteredInvoices.length === 0 ? (
+          <div className="fg-empty">No invoices match your filter.</div>
         ) : (
           <div className="fg-table-wrap">
             <table className="fg-table">
@@ -227,7 +269,7 @@ export function BillingPage() {
                 </tr>
               </thead>
               <tbody>
-                {invoices.map((inv) => (
+                {filteredInvoices.map((inv) => (
                   <tr key={inv.id}>
                     <td style={{ fontWeight: 650 }}>{inv.invoiceNumber}</td>
                     <td>{inv.learnerName || inv.learnerId} <span style={{ color: "var(--fg-muted)", fontSize: 12 }}>({inv.learnerId})</span></td>
@@ -240,26 +282,34 @@ export function BillingPage() {
                     <td className="num" style={{ fontWeight: 650, color: inv.duePaise > 0 ? "var(--fg-bad)" : "var(--fg-ok)" }}>{formatINR(inv.duePaise)}</td>
                     <td><StatusBadge value={inv.status} /></td>
                     <td>
-                      <div style={{ display: "flex", gap: 6 }}>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         {inv.duePaise > 0 && (
-                          <button
-                            className="fg-btn fg-btn-primary fg-btn-sm"
-                            onClick={async () => {
-                              setError(null);
-                              try {
-                                const res = await officeApi.sendPaymentReminder(inv.id);
-                                setNotice(
-                                  res.notified
-                                    ? `Payment reminder sent to ${inv.learnerName || inv.learnerId}'s Student Portal notifications.`
-                                    : `Reminder created: ${res.message}`
-                                );
-                              } catch (err: any) {
-                                setError(err.message);
-                              }
-                            }}
-                          >
-                            <CreditCard size={13} /> Send Reminder
-                          </button>
+                          <>
+                            <button
+                              className="fg-btn fg-btn-primary fg-btn-sm"
+                              onClick={() => openPayModal(inv)}
+                            >
+                              <Banknote size={13} /> Record Payment
+                            </button>
+                            <button
+                              className="fg-btn fg-btn-sm"
+                              onClick={async () => {
+                                setError(null);
+                                try {
+                                  const res = await officeApi.sendPaymentReminder(inv.id);
+                                  setNotice(
+                                    res.notified
+                                      ? `Payment reminder sent to ${inv.learnerName || inv.learnerId}'s Student Portal notifications.`
+                                      : `Reminder created: ${res.message}`
+                                  );
+                                } catch (err: any) {
+                                  setError(err.message);
+                                }
+                              }}
+                            >
+                              <Bell size={13} /> Remind
+                            </button>
+                          </>
                         )}
                         <button className="fg-btn fg-btn-sm" onClick={() => setPrintTarget(inv)}>
                           <Printer size={13} /> History / Print
@@ -275,19 +325,37 @@ export function BillingPage() {
       </div>
 
       {payTarget && (
-        <Modal title={`Record Payment — ${payTarget.invoiceNumber}`} onClose={() => setPayTarget(null)} maxWidth={460}>
+        <Modal title={`Record Payment — ${payTarget.invoiceNumber}`} onClose={() => setPayTarget(null)} maxWidth={500}>
           <form onSubmit={handleRecordPayment}>
-            <p style={{ marginTop: 0, fontSize: 13, color: "var(--fg-muted)" }}>
-              Learner: <strong>{payTarget.learnerName}</strong> · Pending Due: <strong>{formatINR(payTarget.duePaise)}</strong>
-            </p>
+            <div
+              style={{
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: 8,
+                padding: 12,
+                marginBottom: 14,
+                fontSize: 13,
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: 6,
+              }}
+            >
+              <div>Learner: <strong>{payTarget.learnerName || payTarget.learnerId}</strong></div>
+              <div>Invoice: <strong>{payTarget.invoiceNumber}</strong></div>
+              <div>Total: <strong>{formatINR(payTarget.totalPaise)}</strong></div>
+              <div>Already Paid: <strong style={{ color: "var(--fg-ok)" }}>{formatINR(payTarget.paidPaise)}</strong></div>
+              <div style={{ gridColumn: "1 / -1", borderTop: "1px solid #e2e8f0", paddingTop: 6 }}>
+                Remaining Balance: <strong style={{ color: "var(--fg-bad)" }}>{formatINR(payTarget.duePaise)}</strong>
+              </div>
+            </div>
             <div className="fg-form-grid">
               <div className="fg-field">
-                <label>Amount (₹)</label>
+                <label>Amount (₹) *</label>
                 <input
                   className="fg-input"
                   type="number"
                   step="0.01"
-                  min="1"
+                  min="0.01"
                   max={payTarget.duePaise / 100}
                   required
                   value={payForm.amountRupees}
@@ -295,65 +363,48 @@ export function BillingPage() {
                 />
               </div>
               <div className="fg-field">
-                <label>Payment Method</label>
+                <label>Payment Method *</label>
                 <select className="fg-select" value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })}>
                   <option value="upi">UPI</option>
                   <option value="cash">Cash</option>
                   <option value="card">Card</option>
                 </select>
               </div>
-            </div>
-            <div className="fg-field" style={{ marginTop: 12 }}>
-              <label>Reference / Transaction ID</label>
-              <input className="fg-input" placeholder="e.g., UPI/123456" value={payForm.reference} onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })} />
-            </div>
-            <div className="fg-modal-foot">
-              <button type="button" className="fg-btn" onClick={() => setPayTarget(null)}>Cancel</button>
-              <button type="submit" className="fg-btn fg-btn-primary">Confirm Payment</button>
-            </div>
-          </form>
-        </Modal>
-      )}
-
-      {showNewInvoice && (
-        <Modal title="Create Manual Invoice" onClose={() => setShowNewInvoice(false)} maxWidth={500}>
-          <form onSubmit={handleCreateInvoice}>
-            <div className="fg-form-grid">
               <div className="fg-field">
-                <label>Learner *</label>
-                <select className="fg-select" required value={invForm.learnerId} onChange={(e) => setInvForm({ ...invForm, learnerId: e.target.value })}>
-                  {learners.map((l) => <option key={l.id} value={l.id}>{l.id} — {l.name}</option>)}
-                </select>
+                <label>Payment Date *</label>
+                <input
+                  className="fg-input"
+                  type="date"
+                  required
+                  max={todayIst}
+                  value={payForm.paymentDate}
+                  onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
+                />
               </div>
               <div className="fg-field">
-                <label>Category</label>
-                <select className="fg-select" value={invForm.category} onChange={(e) => setInvForm({ ...invForm, category: e.target.value })}>
-                  <option value="extra_lesson">Extra Lesson</option>
-                  <option value="refresher">Refresher Lesson</option>
-                  <option value="licence_service">Licence Assistance Service</option>
-                  <option value="course">Course Fee</option>
-                </select>
+                <label>Reference / Transaction ID</label>
+                <input
+                  className="fg-input"
+                  placeholder="e.g., UPI/123456"
+                  value={payForm.reference}
+                  onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
+                />
               </div>
-              <div className="fg-field">
-                <label>School Charge (₹)</label>
-                <input className="fg-input" type="number" step="0.01" min={0} required value={invForm.amountRupees} onChange={(e) => setInvForm({ ...invForm, amountRupees: e.target.value })} />
-              </div>
-              <div className="fg-field">
-                <label>Govt Pass-Through Fee (₹)</label>
-                <input className="fg-input" type="number" step="0.01" min={0} value={invForm.govtFeeRupees} onChange={(e) => setInvForm({ ...invForm, govtFeeRupees: e.target.value })} />
-              </div>
-            </div>
-            <div className="fg-field" style={{ marginTop: 12 }}>
-              <label>Description *</label>
-              <input className="fg-input" required value={invForm.description} onChange={(e) => setInvForm({ ...invForm, description: e.target.value })} />
             </div>
             <div className="fg-field" style={{ marginTop: 12 }}>
               <label>Notes</label>
-              <input className="fg-input" value={invForm.notes} onChange={(e) => setInvForm({ ...invForm, notes: e.target.value })} />
+              <input
+                className="fg-input"
+                placeholder="Optional payment note"
+                value={payForm.notes}
+                onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })}
+              />
             </div>
             <div className="fg-modal-foot">
-              <button type="button" className="fg-btn" onClick={() => setShowNewInvoice(false)}>Cancel</button>
-              <button type="submit" className="fg-btn fg-btn-primary">Create Invoice</button>
+              <button type="button" className="fg-btn" onClick={() => setPayTarget(null)} disabled={submitting}>Cancel</button>
+              <button type="submit" className="fg-btn fg-btn-primary" disabled={submitting}>
+                {submitting ? "Recording..." : "Confirm Payment"}
+              </button>
             </div>
           </form>
         </Modal>
@@ -431,8 +482,8 @@ export function BillingPage() {
               <div style={{ marginTop: 18 }}>
                 <div style={{ fontWeight: 650, fontSize: 12.5, marginBottom: 6 }}>Payment Receipts</div>
                 {printTarget.payments.map((p) => (
-                  <div key={p.id} style={{ fontSize: 12, color: "var(--fg-muted)", display: "flex", justifyContent: "space-between" }}>
-                    <span>{p.receiptNumber} · {p.method.toUpperCase()} {p.reference ? `(${p.reference})` : ""}</span>
+                  <div key={p.id} style={{ fontSize: 12, color: "var(--fg-muted)", display: "flex", justifyContent: "space-between", padding: "2px 0" }}>
+                    <span>{p.receiptNumber} · {formatDate(p.receivedAt)} · {p.method.toUpperCase()} {p.reference ? `(${p.reference})` : ""}</span>
                     <span>{formatINR(p.amountPaise)}</span>
                   </div>
                 ))}

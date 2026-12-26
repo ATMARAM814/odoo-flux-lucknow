@@ -285,3 +285,151 @@ def test_owner_report_metrics_and_zero_denominator_handling(client):
     assert er["totalEnquiries"] == 0
     assert er["conversionRatePercent"] is None
     assert er["firstAttemptPassRatePercent"] is None
+
+
+def test_follow_up_date_validation_ist_and_overdue_preservation(client):
+    from datetime import datetime, timezone
+
+    ist = timezone(timedelta(hours=5, minutes=30))
+    today_ist = datetime.now(ist).date()
+    yesterday_ist = today_ist - timedelta(days=1)
+    tomorrow_ist = today_ist + timedelta(days=1)
+
+    # Yesterday rejected on create
+    bad = client.post(
+        "/api/v1/office/enquiries",
+        json={
+            "source": "call",
+            "studentName": "Past Date Lead",
+            "phone": "9811122233",
+            "preferredVehicleType": "car",
+            "followUpDate": yesterday_ist.isoformat(),
+        },
+        headers=STAFF,
+    )
+    assert bad.status_code == 422
+    assert bad.json()["code"] == "INVALID_FOLLOW_UP_DATE"
+
+    # Today accepted
+    ok_today = client.post(
+        "/api/v1/office/enquiries",
+        json={
+            "source": "call",
+            "studentName": "Today Lead",
+            "phone": "9811122234",
+            "preferredVehicleType": "car",
+            "followUpDate": today_ist.isoformat(),
+        },
+        headers=STAFF,
+    )
+    assert ok_today.status_code == 201
+    enq_id = ok_today.json()["id"]
+
+    # Tomorrow accepted
+    ok_tomorrow = client.post(
+        "/api/v1/office/enquiries",
+        json={
+            "source": "whatsapp",
+            "studentName": "Tomorrow Lead",
+            "phone": "9811122235",
+            "preferredVehicleType": "scooter",
+            "followUpDate": tomorrow_ist.isoformat(),
+        },
+        headers=STAFF,
+    )
+    assert ok_tomorrow.status_code == 201
+
+    # Changing follow-up date to a new past date rejected on PATCH
+    bad_patch = client.patch(
+        f"/api/v1/office/enquiries/{enq_id}",
+        json={"followUpDate": yesterday_ist.isoformat()},
+        headers=STAFF,
+    )
+    assert bad_patch.status_code == 422
+    assert bad_patch.json()["code"] == "INVALID_FOLLOW_UP_DATE"
+
+
+def test_duplicate_course_invoice_blocked_and_three_installments(client):
+    # Duplicate base course invoice for existing enrollment E01 is blocked
+    dup_inv = client.post(
+        "/api/v1/office/invoices",
+        json={
+            "learnerId": "L01",
+            "enrollmentId": "E01",
+            "items": [
+                {"category": "course", "description": "Duplicate Course Fee", "unitPricePaise": 1050000},
+            ],
+        },
+        headers=STAFF,
+    )
+    assert dup_inv.status_code == 409
+    assert dup_inv.json()["code"] == "DUPLICATE_COURSE_INVOICE"
+
+    # Multi-installment flow: ₹10,500 = ₹5,250 + ₹3,000 + ₹2,250
+    inv = client.post(
+        "/api/v1/office/invoices",
+        json={
+            "learnerId": "L03",
+            "gstRateBps": 0,
+            "gstInclusive": False,
+            "items": [
+                {"category": "course", "description": "Installment Course", "unitPricePaise": 1050000},
+            ],
+        },
+        headers=STAFF,
+    )
+    assert inv.status_code == 201
+    inv_id = inv.json()["id"]
+    assert inv.json()["status"] == "unpaid"
+
+    for amount, expected_status, expected_due in [
+        (525000, "partial", 525000),
+        (300000, "partial", 225000),
+        (225000, "paid", 0),
+    ]:
+        p = client.post(
+            f"/api/v1/office/invoices/{inv_id}/payments",
+            json={"amountPaise": amount, "method": "upi"},
+            headers=STAFF,
+        )
+        assert p.status_code == 201
+        cur = client.get(f"/api/v1/office/invoices/{inv_id}", headers=STAFF).json()
+        assert cur["status"] == expected_status
+        assert cur["duePaise"] == expected_due
+
+    final_inv = client.get(f"/api/v1/office/invoices/{inv_id}", headers=STAFF).json()
+    assert final_inv["totalPaise"] == 1050000
+    assert final_inv["paidPaise"] == 1050000
+    assert final_inv["duePaise"] == 0
+    assert len(final_inv["payments"]) == 3
+
+    # Additional payment on already-paid invoice rejected
+    extra_pay = client.post(
+        f"/api/v1/office/invoices/{inv_id}/payments",
+        json={"amountPaise": 10000, "method": "cash"},
+        headers=STAFF,
+    )
+    assert extra_pay.status_code == 409
+    assert extra_pay.json()["code"] == "INVOICE_ALREADY_PAID"
+
+    # Future payment date rejected
+    from datetime import datetime, timezone
+
+    ist = timezone(timedelta(hours=5, minutes=30))
+    future_dt = (datetime.now(ist) + timedelta(days=2)).isoformat()
+    inv2 = client.post(
+        "/api/v1/office/invoices",
+        json={
+            "learnerId": "L03",
+            "gstRateBps": 0,
+            "items": [{"category": "extra_lesson", "description": "Extra", "unitPricePaise": 45000}],
+        },
+        headers=STAFF,
+    ).json()
+    future_pay = client.post(
+        f"/api/v1/office/invoices/{inv2['id']}/payments",
+        json={"amountPaise": 45000, "method": "upi", "receivedAt": future_dt},
+        headers=STAFF,
+    )
+    assert future_pay.status_code == 422
+    assert future_pay.json()["code"] == "INVALID_PAYMENT_DATE"

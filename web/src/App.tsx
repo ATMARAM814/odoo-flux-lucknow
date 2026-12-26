@@ -1,35 +1,40 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { apiRequest } from './shared/api';
 import { useAuth } from './shared/auth';
 import { Layout } from './shared/components/Layout';
 import { LoginPage } from './shared/components/LoginPage';
 import { LoadingState } from './shared/components/ui';
-import { OfficeApp } from './features/office/OfficeApp';
-import { OperationsRouter } from './features/operations/OperationsRouter';
-import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
-import { StudentDashboardPage } from './features/student/pages/StudentDashboardPage';
-import { StudentProfilePortalPage } from './features/student/pages/StudentProfilePortalPage';
-import { StudentCoursePage } from './features/student/pages/StudentCoursePage';
-import { StudentBookLessonPage } from './features/student/pages/StudentBookLessonPage';
-import { StudentSchedulePage } from './features/student/pages/StudentSchedulePage';
-import { StudentHistoryPage } from './features/student/pages/StudentHistoryPage';
-import { StudentProgressPage } from './features/student/pages/StudentProgressPage';
-import { StudentDocumentsPage } from './features/student/pages/StudentDocumentsPage';
-import { StudentPaymentsPage } from './features/student/pages/StudentPaymentsPage';
-import { StudentSupportPage } from './features/student/pages/StudentSupportPage';
-import { StudentSettingsPage } from './features/student/pages/StudentSettingsPage';
-import { FleetPage } from './features/support/pages/FleetPage';
-import { DocumentsPage } from './features/support/pages/DocumentsPage';
-import { MaintenancePage } from './features/support/pages/MaintenancePage';
-import { FuelPage } from './features/support/pages/FuelPage';
-import { BreakdownsPage } from './features/support/pages/BreakdownsPage';
-import { FinesPage } from './features/support/pages/FinesPage';
-import { LicencesPage } from './features/support/pages/LicencesPage';
-import { RtoTestsPage } from './features/support/pages/RtoTestsPage';
-import { MockTestPage } from './features/support/pages/MockTestPage';
-import { ReadinessPage } from './features/support/pages/ReadinessPage';
-import { NotificationsPage } from './features/support/pages/NotificationsPage';
+
+// Route-level code splitting so each role downloads only the pages it visits
+const OfficeApp = lazy(() => import('./features/office/OfficeApp').then((m) => ({ default: m.OfficeApp })));
+const OperationsRouter = lazy(() => import('./features/operations/OperationsRouter').then((m) => ({ default: m.OperationsRouter })));
+const AdminDashboardPage = lazy(() => import('./features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
+
+const StudentDashboardPage = lazy(() => import('./features/student/pages/StudentDashboardPage').then((m) => ({ default: m.StudentDashboardPage })));
+const StudentProfilePortalPage = lazy(() => import('./features/student/pages/StudentProfilePortalPage').then((m) => ({ default: m.StudentProfilePortalPage })));
+const StudentCoursePage = lazy(() => import('./features/student/pages/StudentCoursePage').then((m) => ({ default: m.StudentCoursePage })));
+const StudentBookLessonPage = lazy(() => import('./features/student/pages/StudentBookLessonPage').then((m) => ({ default: m.StudentBookLessonPage })));
+const StudentSchedulePage = lazy(() => import('./features/student/pages/StudentSchedulePage').then((m) => ({ default: m.StudentSchedulePage })));
+const StudentHistoryPage = lazy(() => import('./features/student/pages/StudentHistoryPage').then((m) => ({ default: m.StudentHistoryPage })));
+const StudentProgressPage = lazy(() => import('./features/student/pages/StudentProgressPage').then((m) => ({ default: m.StudentProgressPage })));
+const StudentLicencePage = lazy(() => import('./features/student/pages/StudentLicencePage').then((m) => ({ default: m.StudentLicencePage })));
+const StudentDocumentsPage = lazy(() => import('./features/student/pages/StudentDocumentsPage').then((m) => ({ default: m.StudentDocumentsPage })));
+const StudentPaymentsPage = lazy(() => import('./features/student/pages/StudentPaymentsPage').then((m) => ({ default: m.StudentPaymentsPage })));
+const StudentSupportPage = lazy(() => import('./features/student/pages/StudentSupportPage').then((m) => ({ default: m.StudentSupportPage })));
+const StudentSettingsPage = lazy(() => import('./features/student/pages/StudentSettingsPage').then((m) => ({ default: m.StudentSettingsPage })));
+
+const FleetPage = lazy(() => import('./features/support/pages/FleetPage').then((m) => ({ default: m.FleetPage })));
+const DocumentsPage = lazy(() => import('./features/support/pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage })));
+const MaintenancePage = lazy(() => import('./features/support/pages/MaintenancePage').then((m) => ({ default: m.MaintenancePage })));
+const FuelPage = lazy(() => import('./features/support/pages/FuelPage').then((m) => ({ default: m.FuelPage })));
+const BreakdownsPage = lazy(() => import('./features/support/pages/BreakdownsPage').then((m) => ({ default: m.BreakdownsPage })));
+const FinesPage = lazy(() => import('./features/support/pages/FinesPage').then((m) => ({ default: m.FinesPage })));
+const LicencesPage = lazy(() => import('./features/support/pages/LicencesPage').then((m) => ({ default: m.LicencesPage })));
+const RtoTestsPage = lazy(() => import('./features/support/pages/RtoTestsPage').then((m) => ({ default: m.RtoTestsPage })));
+const MockTestPage = lazy(() => import('./features/support/pages/MockTestPage').then((m) => ({ default: m.MockTestPage })));
+const ReadinessPage = lazy(() => import('./features/support/pages/ReadinessPage').then((m) => ({ default: m.ReadinessPage })));
+const NotificationsPage = lazy(() => import('./features/support/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -76,81 +81,83 @@ export default function App() {
 
   return (
     <Layout unreadCount={unreadCount}>
-      <Routes>
-        <Route path="/" element={<Navigate to={defaultRoute} replace />} />
-        <Route path="/login" element={<Navigate to={defaultRoute} replace />} />
+      <Suspense fallback={<LoadingState label="Loading page..." />}>
+        <Routes>
+          <Route path="/" element={<Navigate to={defaultRoute} replace />} />
+          <Route path="/login" element={<Navigate to={defaultRoute} replace />} />
 
-        {/* Admin Dashboard Sections */}
-        <Route
-          path="/admin/dashboard"
-          element={user.role === 'admin' ? <AdminDashboardPage activeTab="overview" /> : <Navigate to={defaultRoute} replace />}
-        />
-        <Route
-          path="/admin/alerts"
-          element={user.role === 'admin' ? <AdminDashboardPage activeTab="alerts" /> : <Navigate to={defaultRoute} replace />}
-        />
-        <Route
-          path="/admin/users"
-          element={user.role === 'admin' ? <AdminDashboardPage activeTab="staff" /> : <Navigate to={defaultRoute} replace />}
-        />
-        <Route
-          path="/admin/reports"
-          element={user.role === 'admin' ? <AdminDashboardPage activeTab="reports" /> : <Navigate to={defaultRoute} replace />}
-        />
-        <Route
-          path="/admin/settings"
-          element={user.role === 'admin' ? <AdminDashboardPage activeTab="settings" /> : <Navigate to={defaultRoute} replace />}
-        />
+          {/* Admin Dashboard Sections */}
+          <Route
+            path="/admin/dashboard"
+            element={user.role === 'admin' ? <AdminDashboardPage activeTab="overview" /> : <Navigate to={defaultRoute} replace />}
+          />
+          <Route
+            path="/admin/alerts"
+            element={user.role === 'admin' ? <AdminDashboardPage activeTab="alerts" /> : <Navigate to={defaultRoute} replace />}
+          />
+          <Route
+            path="/admin/users"
+            element={user.role === 'admin' ? <AdminDashboardPage activeTab="staff" /> : <Navigate to={defaultRoute} replace />}
+          />
+          <Route
+            path="/admin/reports"
+            element={user.role === 'admin' ? <AdminDashboardPage activeTab="reports" /> : <Navigate to={defaultRoute} replace />}
+          />
+          <Route
+            path="/admin/settings"
+            element={user.role === 'admin' ? <AdminDashboardPage activeTab="settings" /> : <Navigate to={defaultRoute} replace />}
+          />
 
-        {/* Unified Student Portal (14 sections, role-gated) */}
-        <Route path="/student/dashboard" element={<StudentDashboardPage />} />
-        <Route path="/student/profile" element={<StudentProfilePortalPage />} />
-        <Route path="/student/course" element={<StudentCoursePage />} />
-        <Route path="/student/book" element={<StudentBookLessonPage />} />
-        <Route path="/student/schedule" element={<StudentSchedulePage />} />
-        <Route path="/student/history" element={<StudentHistoryPage />} />
-        <Route path="/student/progress" element={<StudentProgressPage />} />
-        <Route path="/student/mock-tests" element={<MockTestPage />} />
-        <Route path="/student/licence" element={<LicencesPage />} />
-        <Route path="/student/rto-tests" element={<RtoTestsPage />} />
-        <Route path="/student/documents" element={<StudentDocumentsPage />} />
-        <Route path="/student/payments" element={<StudentPaymentsPage />} />
-        <Route path="/student/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
-        <Route path="/student/support" element={<StudentSupportPage />} />
-        <Route path="/student/settings" element={<StudentSettingsPage />} />
+          {/* Unified Student Portal */}
+          <Route path="/student/dashboard" element={<StudentDashboardPage />} />
+          <Route path="/student/profile" element={<StudentProfilePortalPage />} />
+          <Route path="/student/course" element={<StudentCoursePage />} />
+          <Route path="/student/book" element={<StudentBookLessonPage />} />
+          <Route path="/student/schedule" element={<StudentSchedulePage />} />
+          <Route path="/student/history" element={<StudentHistoryPage />} />
+          <Route path="/student/progress" element={<StudentProgressPage />} />
+          <Route path="/student/mock-tests" element={<MockTestPage />} />
+          <Route path="/student/licence" element={<StudentLicencePage />} />
+          <Route path="/student/rto-tests" element={<RtoTestsPage />} />
+          <Route path="/student/documents" element={<StudentDocumentsPage />} />
+          <Route path="/student/payments" element={<StudentPaymentsPage />} />
+          <Route path="/student/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
+          <Route path="/student/support" element={<StudentSupportPage />} />
+          <Route path="/student/settings" element={<StudentSettingsPage />} />
 
-        {/* Support & Fleet */}
-        <Route
-          path="/support/fleet"
-          element={user.role === 'instructor' ? <Navigate to="/operations/my-dashboard" replace /> : <FleetPage />}
-        />
-        <Route path="/support/documents" element={<DocumentsPage />} />
-        <Route path="/support/maintenance" element={<MaintenancePage />} />
-        <Route path="/support/fuel" element={<FuelPage />} />
-        <Route path="/support/breakdowns" element={<BreakdownsPage />} />
-        <Route path="/support/fines" element={<FinesPage />} />
-        <Route path="/support/licences" element={<LicencesPage />} />
-        <Route
-          path="/support/rto-tests"
-          element={user.role === 'parent' ? <Navigate to="/operations/parent" replace /> : <RtoTestsPage />}
-        />
-        <Route
-          path="/support/mock-test"
-          element={user.role === 'parent' ? <Navigate to="/operations/parent" replace /> : <MockTestPage />}
-        />
-        <Route path="/support/readiness" element={<ReadinessPage />} />
-        <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
+          {/* Support & Fleet */}
+          <Route
+            path="/support/fleet"
+            element={user.role === 'instructor' ? <Navigate to="/operations/my-dashboard" replace /> : <FleetPage />}
+          />
+          <Route path="/support/documents" element={<DocumentsPage />} />
+          <Route path="/support/maintenance" element={<MaintenancePage />} />
+          <Route path="/support/fuel" element={<FuelPage />} />
+          <Route path="/support/breakdowns" element={<BreakdownsPage />} />
+          <Route path="/support/fines" element={<FinesPage />} />
+          <Route path="/support/licences" element={<LicencesPage />} />
+          <Route
+            path="/support/rto-tests"
+            element={user.role === 'parent' ? <Navigate to="/operations/parent" replace /> : <RtoTestsPage />}
+          />
+          <Route
+            path="/support/mock-test"
+            element={user.role === 'parent' ? <Navigate to="/operations/parent" replace /> : <MockTestPage />}
+          />
+          <Route path="/support/readiness" element={<ReadinessPage />} />
+          <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
 
-        {/* Office — block learners from office/admin views */}
-        <Route
-          path="/office/*"
-          element={user.role === 'learner' ? <Navigate to="/student/dashboard" replace /> : <OfficeApp embedded />}
-        />
+          {/* Office — block learners from office/admin views */}
+          <Route
+            path="/office/*"
+            element={user.role === 'learner' ? <Navigate to="/student/dashboard" replace /> : <OfficeApp embedded />}
+          />
 
-        {/* Operations */}
-        <Route path="/operations/*" element={<OperationsRouter />} />
-        <Route path="*" element={<Navigate to={defaultRoute} replace />} />
-      </Routes>
+          {/* Operations */}
+          <Route path="/operations/*" element={<OperationsRouter />} />
+          <Route path="*" element={<Navigate to={defaultRoute} replace />} />
+        </Routes>
+      </Suspense>
     </Layout>
   );
 }
