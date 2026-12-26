@@ -164,11 +164,18 @@ def get_admin_overview(
         if l.get("vehicle_id"):
             veh_lessons[l["vehicle_id"]] += 1
     veh_fuel = defaultdict(int)
+    veh_brk_cost = defaultdict(int)
     for f in fuel_logs:
-        veh_fuel[f.vehicle_id] += f.total_cost_paise
+        if f.expense_category == "fuel":
+            veh_fuel[f.vehicle_id] += f.total_cost_paise
+        elif f.expense_category == "repair":
+            veh_brk_cost[f.vehicle_id] += f.total_cost_paise
     veh_maint = defaultdict(int)
     for m in maint_recs:
-        veh_maint[m.vehicle_id] += m.cost_paise
+        if m.maintenance_type == "repair":
+            veh_brk_cost[m.vehicle_id] += m.cost_paise
+        else:
+            veh_maint[m.vehicle_id] += m.cost_paise
     veh_brk = defaultdict(int)
     for b in breakdowns:
         veh_brk[b.vehicle_id] += 1
@@ -183,13 +190,18 @@ def get_admin_overview(
             "fuelPaise": veh_fuel[v.id],
             "maintenancePaise": veh_maint[v.id],
             "breakdowns": veh_brk[v.id],
+            "breakdownCostPaise": veh_brk_cost[v.id],
         }
         for v in vehicles
     ]
     used_vehicles = sum(1 for v in vehicles if veh_lessons[v.id] > 0 or v.status == "in_use")
     vehicle_util_pct = round((used_vehicles / len(vehicles)) * 100, 1) if vehicles else 0.0
 
-    # Instructor performance
+    # Instructor performance (only instructors with real login accounts in core_users)
+    active_inst_account_ids = {
+        u.instructor_id
+        for u in db.query(User).filter(User.role == "instructor", User.instructor_id.is_not(None)).all()
+    }
     inst_stats: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "completed": 0, "minutes": 0})
     for l in lessons:
         iid = l.get("instructor_id")
@@ -210,6 +222,7 @@ def get_admin_overview(
             "estimatedPayPaise": int(round((inst_stats[i["id"]]["minutes"] / 60) * int(i.get("hourly_rate_paise") or 0))),
         }
         for i in instructors
+        if i["id"] in active_inst_account_ids
     ]
     active_insts = sum(1 for i in instructors if inst_stats[i["id"]]["total"] > 0)
     inst_util_pct = round((active_insts / len(instructors)) * 100, 1) if instructors else 0.0

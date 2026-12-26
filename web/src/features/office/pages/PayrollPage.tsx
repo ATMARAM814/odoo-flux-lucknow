@@ -223,7 +223,6 @@ export function PayrollPage() {
           name: order.businessName || "FirstGear Driving School",
           description: `Instructor Payout ${order.referenceNumber} (${order.instructorName})`,
           order_id: order.orderId,
-          prefill: { name: order.instructorName },
           theme: { color: "#0d9488" },
           handler: async (resp: {
             razorpay_order_id: string;

@@ -84,7 +84,7 @@ interface OverviewData {
   };
   reports: {
     outstandingFees: Array<{ invoiceId: string; learnerId: string; learnerName: string; totalPaise: number; paidPaise: number; duePaise: number; status: string }>;
-    vehicleUtilisation: Array<{ id: string; name: string; type: string; status: string; lessonCount: number; fuelPaise: number; maintenancePaise: number; breakdowns: number }>;
+    vehicleUtilisation: Array<{ id: string; name: string; type: string; status: string; lessonCount: number; fuelPaise: number; maintenancePaise: number; breakdowns: number; breakdownCostPaise: number }>;
     instructorPerformance: Array<{ id: string; name: string; status: string; hourlyRatePaise: number; totalLessons: number; completedLessons: number; taughtHours: number; estimatedPayPaise: number }>;
   };
   settings: Array<{ key: string; value: string; description: string | null }>;
@@ -663,6 +663,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                         <th className="px-4 py-2.5 text-right">Fuel</th>
                         <th className="px-4 py-2.5 text-right">Maintenance</th>
                         <th className="px-4 py-2.5 text-right">Breakdowns</th>
+                        <th className="px-4 py-2.5 text-right">Breakdown Cost</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-navy-800">
@@ -674,6 +675,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                           <td className="px-4 py-2.5 text-right tabular-nums">{formatPaise(v.fuelPaise)}</td>
                           <td className="px-4 py-2.5 text-right tabular-nums">{formatPaise(v.maintenancePaise)}</td>
                           <td className="px-4 py-2.5 text-right tabular-nums">{v.breakdowns}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">{formatPaise(v.breakdownCostPaise || 0)}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -106,7 +106,6 @@ export function StudentPaymentsPage() {
         description: `Invoice ${order.invoiceNumber} (Test Mode)`,
         order_id: order.orderId,
         prefill: {
-          name: order.learnerName || user?.name || '',
           email: order.learnerEmail || user?.email || '',
           contact: order.learnerPhone || '',
         },
