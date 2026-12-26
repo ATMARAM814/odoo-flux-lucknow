@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Download, Eye, FileText, Search, Upload } from 'lucide-react';
+import { addDaysIst } from '../../../shared/dateUtils';
 import { apiRequest, getToken } from '../../../shared/api';
 import { useAuth } from '../../../shared/auth';
 import { formatDate } from '../../../shared/types';
@@ -458,7 +459,7 @@ export function DocumentsPage() {
             <Input
               label="Expiry Date"
               type="date"
-              min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+              min={addDaysIst(1)}
               value={form.expiryDate}
               onChange={(e) => setForm({ ...form, expiryDate: e.target.value })}
             />

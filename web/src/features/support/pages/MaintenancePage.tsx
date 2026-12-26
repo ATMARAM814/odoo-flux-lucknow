@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, CheckCircle2, Plus, Wrench } from 'lucide-react';
+import { addDaysIst, getTodayIst } from '../../../shared/dateUtils';
 import { apiRequest } from '../../../shared/api';
 import { formatDate, formatPaise } from '../../../shared/types';
 import {
@@ -47,7 +48,7 @@ const REASON_LABELS: Record<string, string> = Object.fromEntries(
   REASON_OPTIONS.map((o) => [o.value, o.label]),
 );
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => getTodayIst();
 
 export function MaintenancePage() {
   const toast = useToast();
@@ -479,7 +480,7 @@ export function MaintenancePage() {
             <Input
               label="6. Next Service Due Date (creates automatic reminder 7 days prior)"
               type="date"
-              min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+              min={addDaysIst(1)}
               value={completeForm.nextServiceDate}
               onChange={(e) => setCompleteForm({ ...completeForm, nextServiceDate: e.target.value })}
             />

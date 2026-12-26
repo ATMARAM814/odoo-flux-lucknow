@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict
 
@@ -21,6 +21,11 @@ IST = ZoneInfo("Asia/Kolkata")
 
 def now_ist() -> datetime:
     return datetime.now(IST)
+
+
+def today_ist() -> date:
+    """Authoritative business date in Asia/Kolkata (never depends on server UTC timezone)."""
+    return datetime.now(IST).date()
 
 
 def ensure_ist_iso(dt: datetime | None) -> str | None:

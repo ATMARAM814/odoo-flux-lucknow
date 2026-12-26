@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Calendar, CheckCircle2, Plus, Search, UserPlus } from "lucide-react";
+import { getTodayIst } from "../../../shared/dateUtils";
 import { officeApi } from "../api";
 import { opsApi } from "../../operations/api";
 import type { Instructor, Vehicle } from "../../operations/types";
@@ -11,9 +12,6 @@ import { StatusBadge } from "../components/StatusBadge";
 interface Props {
   onOpenLearner: (learnerId: string) => void;
 }
-
-const getTodayIst = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
 export function EnquiriesPage({ onOpenLearner }: Props) {
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
@@ -61,7 +59,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
   });
 
   const [trialForm, setTrialForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
+    date: getTodayIst(),
     time: "09:00",
     vehicleId: "V02",
     instructorId: "I02",
@@ -186,7 +184,7 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
     const finalInstList = prefInstList.length ? prefInstList : compatInstructors;
     const pickedInst = finalInstList.length ? finalInstList[idx % finalInstList.length].id : "I02";
     setTrialForm({
-      date: new Date().toISOString().slice(0, 10),
+      date: getTodayIst(),
       time: "09:00",
       vehicleId: pickedVeh,
       instructorId: pickedInst,

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Fuel, Plus } from 'lucide-react';
+import { getTodayIst } from '../../../shared/dateUtils';
 import { apiRequest } from '../../../shared/api';
 import { formatDate, formatPaise } from '../../../shared/types';
 import { Badge, Button, Card, ErrorBanner, Input, LoadingState, Modal, PageHeader, Select, StatCard } from '../../../shared/components/ui';
@@ -42,7 +43,7 @@ export function FuelPage() {
   const [form, setForm] = useState({
     vehicleId: 'V07',
     expenseCategory: 'fuel',
-    entryDate: new Date().toISOString().slice(0, 10),
+    entryDate: getTodayIst(),
     fuelType: 'petrol',
     quantityLitres: '20',
     unitPriceRupees: '105',

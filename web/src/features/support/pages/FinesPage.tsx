@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, ShieldAlert } from 'lucide-react';
+import { addDaysIst } from '../../../shared/dateUtils';
 import { apiRequest } from '../../../shared/api';
 import { useAuth } from '../../../shared/auth';
 import { formatDateTime, formatPaise } from '../../../shared/types';
@@ -36,7 +37,7 @@ export function FinesPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     vehicleId: 'V07',
-    fineDatetime: new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10),
+    fineDatetime: addDaysIst(-4),
     reason: 'Red light jump',
     amountRupees: '1000',
     referenceNumber: `PN-CH-${Math.floor(Math.random() * 9000 + 1000)}`,

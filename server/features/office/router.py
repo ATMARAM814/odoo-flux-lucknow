@@ -1677,7 +1677,9 @@ def send_payment_reminder(
 
     due_inr = inv.due_paise / 100
     msg = f"Payment reminder: ₹{due_inr:,.2f} is pending on invoice {inv.invoice_number}. Please pay from Payments & Invoices in your Student Portal."
-    dedupe_key = f"pay-remind-{inv.id}-{date.today().isoformat()}"
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _ZI
+    dedupe_key = f"pay-remind-{inv.id}-{_dt.now(_ZI('Asia/Kolkata')).date().isoformat()}"
 
     notified = False
     try:
