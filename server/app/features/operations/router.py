@@ -688,3 +688,60 @@ def driver_lookup(
 ):
     require_roles(user, {"admin", "staff", "instructor"})
     return service.lookup_driver(db, timestamp_iso=timestamp, vehicle_id=vehicleId, reg_no=regNo)
+
+
+from pydantic import BaseModel
+
+
+class CreateInstructorAccountRequest(BaseModel):
+    email: str
+    password: str
+    name: str | None = None
+    phone: str | None = None
+
+
+@router.post("/instructors/{instructor_id}/account", status_code=201)
+def create_instructor_account(
+    instructor_id: str,
+    payload: CreateInstructorAccountRequest,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    import uuid
+    from app.core.models import User
+    from app.core.security import hash_password
+
+    require_roles(user, {"admin", "staff"})
+    ins = db.query(Instructor).filter(Instructor.id == instructor_id).first()
+    if not ins:
+        raise AppError(404, "INSTRUCTOR_NOT_FOUND", f"Instructor '{instructor_id}' not found")
+
+    email = payload.email.strip().lower()
+    if "@" not in email or "." not in email:
+        raise AppError(422, "INVALID_EMAIL", "Please enter a valid email address")
+    if len(payload.password) < 6:
+        raise AppError(422, "WEAK_PASSWORD", "Password must be at least 6 characters")
+    if db.query(User).filter(User.email == email).first():
+        raise AppError(409, "EMAIL_EXISTS", f"Account '{email}' already exists")
+
+    u = User(
+        id=f"U-{uuid.uuid4().hex[:8].upper()}",
+        email=email,
+        name=(payload.name or ins.name).strip(),
+        role="instructor",
+        password_hash=hash_password(payload.password),
+        phone=(payload.phone or ins.phone or "").strip() or None,
+        instructor_id=ins.id,
+        learner_id=None,
+        linked_learner_ids=None,
+    )
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+    return {
+        "id": u.id,
+        "email": u.email,
+        "name": u.name,
+        "role": u.role,
+        "instructorId": u.instructor_id,
+    }

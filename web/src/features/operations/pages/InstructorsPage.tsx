@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { CalendarOff, Car, Clock, Phone, UserCheck } from 'lucide-react'
+import { CalendarOff, Car, Clock, Phone, UserCheck, UserPlus } from 'lucide-react'
+import { apiRequest } from '../../../shared/api'
 import { opsApi } from '../api'
 import type { Instructor } from '../types'
 import { useAuth } from '../../../shared/auth'
@@ -17,6 +18,42 @@ export const InstructorsPage: React.FC = () => {
   const [leaveTarget, setLeaveTarget] = useState<Instructor | null>(null)
   const [leaveType, setLeaveType] = useState<'sick' | 'planned'>('sick')
   const [leaveReason, setLeaveReason] = useState('Called in sick')
+  const [accountTarget, setAccountTarget] = useState<Instructor | null>(null)
+  const [accountEmail, setAccountEmail] = useState('')
+  const [accountPassword, setAccountPassword] = useState('')
+  const [creatingAccount, setCreatingAccount] = useState(false)
+
+  const openAccountModal = (ins: Instructor) => {
+    setAccountTarget(ins)
+    setAccountEmail(ins.email || `${ins.id.toLowerCase()}@firstgear.in`)
+    setAccountPassword('')
+  }
+
+  const submitAccount = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!accountTarget) return
+    setCreatingAccount(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await apiRequest<{ email: string }>(`/operations/instructors/${accountTarget.id}/account`, {
+        method: 'POST',
+        body: JSON.stringify({
+          email: accountEmail.trim(),
+          password: accountPassword,
+          name: accountTarget.name,
+          phone: accountTarget.phone,
+        }),
+      })
+      setNotice(`Created instructor account for ${accountTarget.name} (${res.email}).`)
+      setAccountTarget(null)
+      setAccountPassword('')
+    } catch (err: any) {
+      setError(err.message || 'Failed to create instructor account')
+    } finally {
+      setCreatingAccount(false)
+    }
+  }
 
   const load = async () => {
     setLoading(true)
@@ -168,7 +205,11 @@ export const InstructorsPage: React.FC = () => {
                 </div>
 
                 {canManage && (
-                  <div className="flex justify-end border-t border-slate-100 pt-2.5 dark:border-navy-700">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-2.5 dark:border-navy-700">
+                    <Button variant="secondary" size="sm" onClick={() => openAccountModal(ins)}>
+                      <UserPlus className="h-3.5 w-3.5" />
+                      Create Account
+                    </Button>
                     <Button variant="secondary" size="sm" onClick={() => setLeaveTarget(ins)}>
                       <CalendarOff className="h-3.5 w-3.5" />
                       Mark Leave &amp; Auto-Reassign
@@ -213,6 +254,45 @@ export const InstructorsPage: React.FC = () => {
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="secondary" onClick={() => setLeaveTarget(null)}>Cancel</Button>
                 <Button type="submit">Save Leave</Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {accountTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md space-y-4">
+            <h3 className="text-base font-bold text-navy-900 dark:text-white">
+              Create Login Account — {accountTarget.name} ({accountTarget.id})
+            </h3>
+            <form onSubmit={submitAccount} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium">Login Email</label>
+                <input
+                  type="email"
+                  required
+                  value={accountEmail}
+                  onChange={(e) => setAccountEmail(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Temporary Password (min 6 chars)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={accountPassword}
+                  onChange={(e) => setAccountPassword(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="secondary" onClick={() => setAccountTarget(null)}>Cancel</Button>
+                <Button type="submit" disabled={creatingAccount}>
+                  {creatingAccount ? 'Creating...' : 'Create Account'}
+                </Button>
               </div>
             </form>
           </Card>
