@@ -176,7 +176,14 @@ export function RtoTestsPage() {
             <Input label="RTO Reference (manual)" value={form.rtoReference} onChange={(e) => setForm({ ...form, rtoReference: e.target.value })} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Test Date" type="date" value={form.testDate} onChange={(e) => setForm({ ...form, testDate: e.target.value })} required />
+            <Input
+              label="Test Date"
+              type="date"
+              min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+              value={form.testDate}
+              onChange={(e) => setForm({ ...form, testDate: e.target.value })}
+              required
+            />
             <Input label="Test Time" type="time" value={form.testTime} onChange={(e) => setForm({ ...form, testTime: e.target.value })} required />
           </div>
           <Input label="Override Vehicle ID (leave blank for practised car)" placeholder="e.g. V02" value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })} />

@@ -455,7 +455,13 @@ export function DocumentsPage() {
           <Input label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
           <div className="grid grid-cols-2 gap-3">
             <Input label="Document Number" placeholder="MH12-..." value={form.documentNumber} onChange={(e) => setForm({ ...form, documentNumber: e.target.value })} />
-            <Input label="Expiry Date" type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} />
+            <Input
+              label="Expiry Date"
+              type="date"
+              min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+              value={form.expiryDate}
+              onChange={(e) => setForm({ ...form, expiryDate: e.target.value })}
+            />
           </div>
           <label className="block space-y-1">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Document File (PDF / Image)</span>

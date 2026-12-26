@@ -114,6 +114,8 @@ def create_maintenance(
 ):
     if payload.cost_paise < 0:
         raise AppError(422, "INVALID_COST", "Maintenance cost cannot be negative")
+    if payload.next_service_date and payload.next_service_date <= date.today():
+        raise AppError(422, "INVALID_NEXT_SERVICE_DATE", "Next service due date must be a future date")
     vehicle = db.query(Vehicle).filter(Vehicle.id == payload.vehicle_id).first()
     if not vehicle:
         raise AppError(404, "VEHICLE_NOT_FOUND", f"Vehicle '{payload.vehicle_id}' not found")
@@ -171,6 +173,8 @@ def update_maintenance(
     restore = updates.pop("restore_vehicle", True)
     if "cost_paise" in updates and updates["cost_paise"] is not None and updates["cost_paise"] < 0:
         raise AppError(422, "INVALID_COST", "Maintenance cost cannot be negative")
+    if "next_service_date" in updates and updates["next_service_date"] is not None and updates["next_service_date"] <= date.today():
+        raise AppError(422, "INVALID_NEXT_SERVICE_DATE", "Next service due date must be a future date")
 
     for k, v in updates.items():
         setattr(rec, k, v)

@@ -136,6 +136,8 @@ def create_document(
 ):
     if not db.query(Vehicle).filter(Vehicle.id == payload.vehicle_id).first():
         raise AppError(404, "VEHICLE_NOT_FOUND", f"Vehicle '{payload.vehicle_id}' not found")
+    if payload.expiry_date and payload.expiry_date <= date.today():
+        raise AppError(422, "INVALID_EXPIRY_DATE", "Document expiry date must be a future date")
 
     doc = VehicleDocument(
         id=f"DOC-{uuid.uuid4().hex[:8].upper()}",
@@ -219,6 +221,9 @@ async def upload_document(
         dest = upload_dir / f"{doc_id}_{safe_name}"
         dest.write_bytes(content)
         stored_path = str(dest)
+
+    if expiry_date and expiry_date <= date.today():
+        raise AppError(422, "INVALID_EXPIRY_DATE", "Document expiry date must be a future date")
 
     doc = VehicleDocument(
         id=doc_id,

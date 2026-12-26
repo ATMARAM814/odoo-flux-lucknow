@@ -472,6 +472,7 @@ export function MaintenancePage() {
             <Input
               label="6. Next Service Due Date (creates automatic reminder 7 days prior)"
               type="date"
+              min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
               value={completeForm.nextServiceDate}
               onChange={(e) => setCompleteForm({ ...completeForm, nextServiceDate: e.target.value })}
             />

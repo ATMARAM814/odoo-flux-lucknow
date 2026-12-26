@@ -184,8 +184,10 @@ def create_vehicle(
     reg = payload.registration_number.strip().upper()
     if db.query(Vehicle).filter(Vehicle.registration_number == reg).first():
         raise AppError(409, "REGISTRATION_EXISTS", f"Registration '{reg}' already exists")
-    if payload.insurance_expiry and payload.insurance_expiry < date.today():
-        raise AppError(409, "INSURANCE_EXPIRED", "Insurance of the vehicle is expired!")
+    if payload.insurance_expiry and payload.insurance_expiry <= date.today():
+        raise AppError(409, "INSURANCE_EXPIRED", "Insurance expiry date must be a future date")
+    if payload.next_service_date and payload.next_service_date <= date.today():
+        raise AppError(422, "INVALID_NEXT_SERVICE_DATE", "Next service due date must be a future date")
 
 
     v = Vehicle(
