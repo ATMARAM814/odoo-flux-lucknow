@@ -114,8 +114,8 @@ const TAB_TITLES: Record<TabKey, { title: string; subtitle: string }> = {
     subtitle: 'Maintenance due, unavailable vehicles, expiring docs, pending licences & unresolved breakdowns',
   },
   staff: {
-    title: 'Staff Management',
-    subtitle: 'Create and manage Admin, Office Staff, and Instructor accounts (roles editable)',
+    title: 'Staff & Users',
+    subtitle: 'Manage school staff (editable roles) separately from registered Students & Parents (locked roles)',
   },
   users: {
     title: 'Users (Students & Parents)',
@@ -443,143 +443,144 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
           )}
 
           {/* 3. STAFF & USER MANAGEMENT */}
-          {/* 3A. STAFF ONLY (Admin, Office Staff, Instructor — roles editable) */}
-          {tab === 'staff' && (() => {
+          {/* 3. STAFF & USERS — TWO SEPARATE TABLES ON ONE PAGE */}
+          {(tab === 'staff' || tab === 'users') && (() => {
             const staffList = users.filter((u) => u.role === 'admin' || u.role === 'staff' || u.role === 'instructor');
-            return (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-slate-600 dark:text-slate-300">
-                    School staff accounts ({staffList.length} total) — Admin, Office Staff &amp; Instructors.
-                  </p>
-                  <Button onClick={() => setUserModalOpen(true)}>
-                    <Plus className="h-4 w-4" /> Create Staff Account
-                  </Button>
-                </div>
-                <Card className="overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-slate-50 dark:bg-navy-800/60 text-xs uppercase text-slate-500">
-                        <tr>
-                          <th className="px-4 py-3 text-left">Name</th>
-                          <th className="px-4 py-3 text-left">Email</th>
-                          <th className="px-4 py-3 text-left">Role</th>
-                          <th className="px-4 py-3 text-left">Instructor ID</th>
-                          <th className="px-4 py-3 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-navy-800">
-                        {staffList.map((u) => (
-                          <tr key={u.id}>
-                            <td className="px-4 py-3 font-medium text-navy-900 dark:text-white">{u.name}</td>
-                            <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{u.email}</td>
-                            <td className="px-4 py-3">
-                              <select
-                                value={u.role}
-                                onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
-                                className="rounded-md border border-slate-300 dark:border-navy-700 bg-white dark:bg-navy-950 px-2 py-1 text-xs"
-                              >
-                                {(['admin', 'staff', 'instructor'] as UserRole[]).map((r) => (
-                                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="px-4 py-3 text-xs text-slate-500">{u.instructorId || '—'}</td>
-                            <td className="px-4 py-3 text-right">
-                              {u.id !== currentUser?.userId && (
-                                <Button size="sm" variant="ghost" onClick={() => handleDeleteUser(u)} title="Remove staff account">
-                                  <Trash2 className="h-4 w-4 text-rose-600" />
-                                </Button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card>
-              </div>
-            );
-          })()}
-
-          {/* 3B. USERS ONLY (Students & Parents — read-only roles + Parent <-> Student links) */}
-          {tab === 'users' && (() => {
             const userList = users.filter((u) => u.role === 'learner' || u.role === 'parent');
             return (
-              <div className="space-y-4">
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Registered Students &amp; Parents ({userList.length} total). User roles are locked and cannot be edited.
-                </p>
-                <Card className="overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-slate-50 dark:bg-navy-800/60 text-xs uppercase text-slate-500">
-                        <tr>
-                          <th className="px-4 py-3 text-left">Name</th>
-                          <th className="px-4 py-3 text-left">Email</th>
-                          <th className="px-4 py-3 text-left">Role</th>
-                          <th className="px-4 py-3 text-left">ID</th>
-                          <th className="px-4 py-3 text-left">Parent / Student Link</th>
-                          <th className="px-4 py-3 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-navy-800">
-                        {userList.length === 0 ? (
+              <div className="space-y-6">
+                {/* SECTION A: STAFF */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-base font-bold text-navy-900 dark:text-white">Staff ({staffList.length})</h3>
+                      <p className="text-xs text-slate-500">Admin, Office Staff &amp; Instructors — roles are editable.</p>
+                    </div>
+                    <Button onClick={() => setUserModalOpen(true)}>
+                      <Plus className="h-4 w-4" /> Create Staff Account
+                    </Button>
+                  </div>
+                  <Card className="overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50 dark:bg-navy-800/60 text-xs uppercase text-slate-500">
                           <tr>
-                            <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
-                              No student or parent accounts registered yet.
-                            </td>
+                            <th className="px-4 py-3 text-left">Name</th>
+                            <th className="px-4 py-3 text-left">Email</th>
+                            <th className="px-4 py-3 text-left">Role</th>
+                            <th className="px-4 py-3 text-left">Instructor ID</th>
+                            <th className="px-4 py-3 text-right">Action</th>
                           </tr>
-                        ) : (
-                          userList.map((u) => (
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 dark:divide-navy-800">
+                          {staffList.map((u) => (
                             <tr key={u.id}>
                               <td className="px-4 py-3 font-medium text-navy-900 dark:text-white">{u.name}</td>
                               <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{u.email}</td>
                               <td className="px-4 py-3">
-                                <Badge tone={u.role === 'parent' ? 'navy' : 'teal'}>
-                                  {ROLE_LABELS[u.role]}
-                                </Badge>
+                                <select
+                                  value={u.role}
+                                  onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
+                                  className="rounded-md border border-slate-300 dark:border-navy-700 bg-white dark:bg-navy-950 px-2 py-1 text-xs"
+                                >
+                                  {(['admin', 'staff', 'instructor'] as UserRole[]).map((r) => (
+                                    <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                                  ))}
+                                </select>
                               </td>
-                              <td className="px-4 py-3 text-xs text-slate-500 tabular-nums">
-                                {u.role === 'learner' ? (u.learnerId || '—') : u.id}
+                              <td className="px-4 py-3 text-xs text-slate-500">{u.instructorId || '—'}</td>
+                              <td className="px-4 py-3 text-right">
+                                {u.id !== currentUser?.userId && (
+                                  <Button size="sm" variant="ghost" onClick={() => handleDeleteUser(u)} title="Remove staff account">
+                                    <Trash2 className="h-4 w-4 text-rose-600" />
+                                  </Button>
+                                )}
                               </td>
-                              <td className="px-4 py-3 text-xs">
-                                {u.role === 'parent' ? (
-                                  u.linkedLearners && u.linkedLearners.length > 0 ? (
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                </div>
+
+                {/* SECTION B: USERS (STUDENTS & PARENTS) */}
+                <div className="space-y-3">
+                  <div>
+                    <h3 className="text-base font-bold text-navy-900 dark:text-white">Users — Students &amp; Parents ({userList.length})</h3>
+                    <p className="text-xs text-slate-500">Registered Student &amp; Parent accounts — roles are locked and linked relationships are shown below.</p>
+                  </div>
+                  <Card className="overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50 dark:bg-navy-800/60 text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="px-4 py-3 text-left">Name</th>
+                            <th className="px-4 py-3 text-left">Email</th>
+                            <th className="px-4 py-3 text-left">Role</th>
+                            <th className="px-4 py-3 text-left">ID</th>
+                            <th className="px-4 py-3 text-left">Parent / Student Link</th>
+                            <th className="px-4 py-3 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 dark:divide-navy-800">
+                          {userList.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
+                                No student or parent accounts registered yet.
+                              </td>
+                            </tr>
+                          ) : (
+                            userList.map((u) => (
+                              <tr key={u.id}>
+                                <td className="px-4 py-3 font-medium text-navy-900 dark:text-white">{u.name}</td>
+                                <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{u.email}</td>
+                                <td className="px-4 py-3">
+                                  <Badge tone={u.role === 'parent' ? 'navy' : 'teal'}>
+                                    {ROLE_LABELS[u.role]}
+                                  </Badge>
+                                </td>
+                                <td className="px-4 py-3 text-xs text-slate-500 tabular-nums">
+                                  {u.role === 'learner' ? (u.learnerId || '—') : u.id}
+                                </td>
+                                <td className="px-4 py-3 text-xs">
+                                  {u.role === 'parent' ? (
+                                    u.linkedLearners && u.linkedLearners.length > 0 ? (
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {u.linkedLearners.map((ch) => (
+                                          <Badge key={ch.learnerId} tone="emerald">
+                                            Student: {ch.name} ({ch.learnerId})
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <span className="text-slate-400">No student linked</span>
+                                    )
+                                  ) : u.linkedParents && u.linkedParents.length > 0 ? (
                                     <div className="flex flex-wrap gap-1.5">
-                                      {u.linkedLearners.map((ch) => (
-                                        <Badge key={ch.learnerId} tone="emerald">
-                                          Student: {ch.name} ({ch.learnerId})
+                                      {u.linkedParents.map((p) => (
+                                        <Badge key={p.parentId} tone="sky">
+                                          Parent: {p.name}
                                         </Badge>
                                       ))}
                                     </div>
                                   ) : (
-                                    <span className="text-slate-400">No student linked</span>
-                                  )
-                                ) : u.linkedParents && u.linkedParents.length > 0 ? (
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {u.linkedParents.map((p) => (
-                                      <Badge key={p.parentId} tone="sky">
-                                        Parent: {p.name}
-                                      </Badge>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <span className="text-slate-400">No parent linked</span>
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                <Button size="sm" variant="ghost" onClick={() => handleDeleteUser(u)} title="Remove user account">
-                                  <Trash2 className="h-4 w-4 text-rose-600" />
-                                </Button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card>
+                                    <span className="text-slate-400">No parent linked</span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  <Button size="sm" variant="ghost" onClick={() => handleDeleteUser(u)} title="Remove user account">
+                                    <Trash2 className="h-4 w-4 text-rose-600" />
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                </div>
               </div>
             );
           })()}
