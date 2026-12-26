@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -349,7 +348,6 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                   <h3 className="text-sm font-semibold flex items-center gap-2 text-rose-700 dark:text-rose-300">
                     <AlertTriangle className="h-4 w-4" /> Unresolved Breakdowns ({data.alerts.unresolvedBreakdowns.length})
                   </h3>
-                  <Link to="/support/breakdowns" className="text-xs font-medium text-teal-600 hover:underline">Open →</Link>
                 </div>
                 {data.alerts.unresolvedBreakdowns.length === 0 ? (
                   <p className="text-xs text-slate-500">No unresolved breakdowns.</p>
@@ -368,7 +366,6 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                   <h3 className="text-sm font-semibold flex items-center gap-2 text-amber-700 dark:text-amber-300">
                     <Wrench className="h-4 w-4" /> Vehicles Due for Maintenance ({data.alerts.maintenanceDue.length})
                   </h3>
-                  <Link to="/support/maintenance" className="text-xs font-medium text-teal-600 hover:underline">Open →</Link>
                 </div>
                 {data.alerts.maintenanceDue.length === 0 ? (
                   <p className="text-xs text-slate-500">All vehicles are within service schedule.</p>
@@ -387,7 +384,6 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                   <h3 className="text-sm font-semibold flex items-center gap-2">
                     <Car className="h-4 w-4 text-navy-700 dark:text-navy-300" /> Currently Unavailable Vehicles ({data.alerts.unavailableVehicles.length})
                   </h3>
-                  <Link to="/support/fleet" className="text-xs font-medium text-teal-600 hover:underline">Open →</Link>
                 </div>
                 {data.alerts.unavailableVehicles.length === 0 ? (
                   <p className="text-xs text-slate-500">All vehicles are available.</p>
@@ -408,7 +404,6 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                   <h3 className="text-sm font-semibold flex items-center gap-2">
                     <FileText className="h-4 w-4 text-teal-600" /> Expiring Vehicle Documents ({data.alerts.expiringDocs.length})
                   </h3>
-                  <Link to="/support/documents" className="text-xs font-medium text-teal-600 hover:underline">Open →</Link>
                 </div>
                 {data.alerts.expiringDocs.length === 0 ? (
                   <p className="text-xs text-slate-500">No documents expiring within 30 days.</p>
@@ -427,7 +422,6 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
               <Card className="p-4 space-y-3 lg:col-span-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold">Pending Licence Activities ({data.alerts.pendingLicences.length})</h3>
-                  <Link to="/support/licences" className="text-xs font-medium text-teal-600 hover:underline">Open Licence Tracker →</Link>
                 </div>
                 {data.alerts.pendingLicences.length === 0 ? (
                   <p className="text-xs text-slate-500">No pending licence cases.</p>
@@ -614,10 +608,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                     {s.description && <p className="text-[11px] text-slate-500">{s.description}</p>}
                   </div>
                 ))}
-                <div className="flex justify-between items-center pt-2">
-                  <Link to="/office" className="text-xs font-medium text-teal-600 hover:underline">
-                    Manage Courses & Fees in Office →
-                  </Link>
+                <div className="flex justify-end items-center pt-2">
                   <Button onClick={handleSaveSettings}>Save Settings</Button>
                 </div>
               </Card>
