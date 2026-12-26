@@ -100,6 +100,7 @@ export function Layout({
         { to: '/admin/alerts', label: 'Alerts & Issues', icon: <Bell className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/users', label: 'Staff & Users', icon: <Users className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/reports', label: 'Financial & Ops Reports', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin'] },
+        { to: '/office/payroll', label: 'Staff & Instructor Payroll', icon: <Wallet className="h-4 w-4" />, roles: ['admin'] },
         { to: '/admin/settings', label: 'Settings & Audit Log', icon: <Settings className="h-4 w-4" />, roles: ['admin'] },
       ],
     },
@@ -132,7 +133,6 @@ export function Layout({
         { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/billing', label: 'Billing & Payments', icon: <CreditCard className="h-4 w-4" />, roles: ['staff'] },
-        { to: '/office/payroll', label: 'Instructor Payroll', icon: <Wallet className="h-4 w-4" />, roles: ['staff'] },
       ],
     },
     {

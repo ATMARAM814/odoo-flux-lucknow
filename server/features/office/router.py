@@ -1517,13 +1517,13 @@ def sync_charges(
     )
 
 
-# --- Module 7: Instructor Payroll ---
+# --- Module 7: Instructor Payroll (Admin Only) ---
 @router.get("/payroll", response_model=PayrollReportOut)
 def get_payroll(
     period: str = Query(default="month"),
     from_date: Optional[date] = Query(default=None, alias="from"),
     to_date: Optional[date] = Query(default=None, alias="to"),
-    _: UserContext = Depends(require_roles({"admin", "staff"})),
+    _: UserContext = Depends(require_roles({"admin"})),
     peer: PeerAdapter = Depends(get_peer_adapter),
 ):
     start, end = _resolve_date_range(period, from_date, to_date)

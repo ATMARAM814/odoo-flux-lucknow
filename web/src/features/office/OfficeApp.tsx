@@ -31,7 +31,6 @@ const NAV_ITEMS: { key: ViewKey; label: string; icon: React.ComponentType<any> }
   { key: "courses", label: "Courses", icon: BookOpen },
   { key: "enrollments", label: "Enrollments", icon: ClipboardList },
   { key: "billing", label: "Billing & Payments", icon: CreditCard },
-  { key: "payroll", label: "Instructor Payroll", icon: Wallet },
 ];
 
 const SUBTITLES: Record<ViewKey, string> = {
