@@ -101,7 +101,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
                 onChange={(e) => handleSwitchUser(e.target.value)}
               >
                 {demoUsers.length === 0 ? (
-                  <option value="U_ADMIN">Atharv (Owner / Admin)</option>
+                  <option value="U_ADMIN">Owner / Admin</option>
                 ) : (
                   demoUsers.map((u) => (
                     <option key={u.userId} value={u.userId}>
@@ -143,7 +143,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
           <div className="fg-brand-mark">FG</div>
           <div>
             FirstGear
-            <span className="fg-brand-sub">Office · feat/office-v2</span>
+            <span className="fg-brand-sub">Office Management</span>
           </div>
         </div>
 
@@ -184,7 +184,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
               onChange={(e) => handleSwitchUser(e.target.value)}
             >
               {demoUsers.length === 0 ? (
-                <option value="U_ADMIN">Atharv (Owner / Admin)</option>
+                <option value="U_ADMIN">Owner / Admin</option>
               ) : (
                 demoUsers.map((u) => (
                   <option key={u.userId} value={u.userId}>

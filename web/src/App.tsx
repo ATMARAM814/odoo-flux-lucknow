@@ -5,19 +5,11 @@ import { useAuth } from './shared/auth';
 import { Layout } from './shared/components/Layout';
 import { LoginPage } from './shared/components/LoginPage';
 import { LoadingState } from './shared/components/ui';
-import { OfficeApp } from './features/office/OfficeApp';
+import { UnderDevelopmentPage } from './shared/components/UnderDevelopmentPage';
 import { OperationsRouter } from './features/operations/OperationsRouter';
 import { FleetPage } from './features/support/pages/FleetPage';
 import { DocumentsPage } from './features/support/pages/DocumentsPage';
-import { MaintenancePage } from './features/support/pages/MaintenancePage';
-import { FuelPage } from './features/support/pages/FuelPage';
-import { BreakdownsPage } from './features/support/pages/BreakdownsPage';
-import { FinesPage } from './features/support/pages/FinesPage';
-import { LicencesPage } from './features/support/pages/LicencesPage';
-import { RtoTestsPage } from './features/support/pages/RtoTestsPage';
 import { MockTestPage } from './features/support/pages/MockTestPage';
-import { ReadinessPage } from './features/support/pages/ReadinessPage';
-import { NotificationsPage } from './features/support/pages/NotificationsPage';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -53,16 +45,16 @@ export default function App() {
         <Route path="/" element={<Navigate to={defaultRoute} replace />} />
         <Route path="/support/fleet" element={<FleetPage />} />
         <Route path="/support/documents" element={<DocumentsPage />} />
-        <Route path="/support/maintenance" element={<MaintenancePage />} />
-        <Route path="/support/fuel" element={<FuelPage />} />
-        <Route path="/support/breakdowns" element={<BreakdownsPage />} />
-        <Route path="/support/fines" element={<FinesPage />} />
-        <Route path="/support/licences" element={<LicencesPage />} />
-        <Route path="/support/rto-tests" element={<RtoTestsPage />} />
+        <Route path="/support/maintenance" element={<UnderDevelopmentPage moduleName="Maintenance" />} />
+        <Route path="/support/fuel" element={<UnderDevelopmentPage moduleName="Fuel & Expenses" />} />
+        <Route path="/support/breakdowns" element={<UnderDevelopmentPage moduleName="Breakdowns" />} />
+        <Route path="/support/fines" element={<UnderDevelopmentPage moduleName="Traffic Fines" />} />
+        <Route path="/support/licences" element={<UnderDevelopmentPage moduleName="Licence Tracker" />} />
+        <Route path="/support/rto-tests" element={<UnderDevelopmentPage moduleName="RTO Driving Tests" />} />
         <Route path="/support/mock-test" element={<MockTestPage />} />
-        <Route path="/support/readiness" element={<ReadinessPage />} />
-        <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
-        <Route path="/office/*" element={<OfficeApp embedded />} />
+        <Route path="/support/readiness" element={<UnderDevelopmentPage moduleName="Theory Readiness" />} />
+        <Route path="/support/notifications" element={<UnderDevelopmentPage moduleName="Notifications" />} />
+        <Route path="/office/*" element={<UnderDevelopmentPage moduleName="Office Dashboard & CRM" />} />
         <Route path="/operations/*" element={<OperationsRouter />} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>

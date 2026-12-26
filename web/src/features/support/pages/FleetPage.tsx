@@ -143,7 +143,6 @@ export function FleetPage() {
     <div>
       <PageHeader
         title="Vehicle & Fleet Management"
-        subtitle="12 dual-control training cars & 6 gearless scooters · Live bookings synced from Operations"
         actions={
           canManage && (
             <Button onClick={() => setCreateOpen(true)}>
@@ -260,22 +259,6 @@ export function FleetPage() {
                 <p className="font-semibold tabular-nums">{selected.counts.breakdowns} / {selected.counts.fines}</p>
               </div>
             </div>
-
-            {canUpdateStatus && (
-              <div className="flex flex-wrap items-center gap-2 border-y border-slate-200 dark:border-navy-800 py-3">
-                <span className="text-xs font-medium text-slate-500 mr-2">Change status:</span>
-                {(['available', 'in_use', 'under_maintenance', 'breakdown', 'inactive'] as Vehicle['status'][]).map((st) => (
-                  <Button
-                    key={st}
-                    size="sm"
-                    variant={selected.status === st ? 'primary' : 'outline'}
-                    onClick={() => handleStatusChange(selected.id, st)}
-                  >
-                    {st.replace('_', ' ')}
-                  </Button>
-                ))}
-              </div>
-            )}
 
             <div>
               <h4 className="text-sm font-semibold text-navy-900 dark:text-white mb-2">

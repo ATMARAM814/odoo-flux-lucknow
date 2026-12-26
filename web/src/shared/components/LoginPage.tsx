@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Car, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../auth';
 import { apiRequest } from '../api';
@@ -7,6 +8,7 @@ import { Button, Card, ErrorBanner, Input } from './ui';
 
 export function LoginPage() {
   const { login } = useAuth();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('admin@firstgear.in');
   const [password, setPassword] = useState('password123');
   const [error, setError] = useState('');
@@ -25,6 +27,7 @@ export function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
+      navigate('/', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
@@ -57,7 +60,7 @@ export function LoginPage() {
             <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4" /> Role-Based JWT Auth</span>
           </div>
         </div>
-        <p className="text-xs text-navy-400">Odoo Hackathon · Branch feat/support-v2 (Shantanu)</p>
+        <p className="text-xs text-navy-400">FirstGear Driving School ERP · Pune</p>
       </div>
 
       <div className="flex-1 flex items-center justify-center p-6 lg:p-12">

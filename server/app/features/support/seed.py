@@ -81,7 +81,6 @@ def seed_vehicle_documents(db: Session) -> None:
         ("DOC-V01-INS", "V01", "insurance", "Comprehensive Insurance - V01", "NIA-FG-V01-2026", today - timedelta(days=320), today + timedelta(days=45), "verified"),
         ("DOC-V07-RC", "V07", "rc", "RC Book - V07 Swift", "MH12-RC-1007", today - timedelta(days=600), today + timedelta(days=1200), "verified"),
         ("DOC-V07-PUC", "V07", "puc", "PUC Certificate - V07", "PUC-V07-2026", today - timedelta(days=160), today + timedelta(days=20), "verified"),
-        ("DOC-S01-INS", "S01", "insurance", "Two-Wheeler Insurance - S01 Activa", "ICL-FG-S01-2026", today - timedelta(days=358), today + timedelta(days=7), "verified"),
         ("DOC-S04-INS", "S04", "insurance", "Two-Wheeler Insurance - S04 Dio", "ICL-FG-S04-2026", today - timedelta(days=368), today - timedelta(days=3), "pending"),
         ("DOC-V03-FIT", "V03", "fitness", "Fitness Certificate - V03 Baleno", "FIT-V03-2026", today - timedelta(days=350), today + timedelta(days=15), "pending"),
     ]

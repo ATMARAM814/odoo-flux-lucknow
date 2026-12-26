@@ -51,6 +51,22 @@ class CurrentUser(CamelModel):
     instructor_id: str | None = None
     linked_learner_ids: list[str] = []
 
+    @property
+    def userId(self) -> str:
+        return self.user_id
+
+    @property
+    def learnerId(self) -> str | None:
+        return self.learner_id
+
+    @property
+    def instructorId(self) -> str | None:
+        return self.instructor_id
+
+    @property
+    def linkedLearnerIds(self) -> list[str]:
+        return self.linked_learner_ids
+
 
 def create_access_token(user: User) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expires_minutes)

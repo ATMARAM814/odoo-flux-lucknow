@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     upload_dir: str = "./uploads"
     theory_readiness_threshold_percent: int = 80
 
+    # Operations scheduling & pricing rules
+    operating_start_hour: int = 6
+    operating_end_hour: int = 20
+    late_cancel_threshold_minutes: int = 180
+    extra_lesson_price_paise: int = 45000
+    refresher_lesson_price_paise: int = 70000
+    practical_readiness_min_avg_rating: float = 3.5
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

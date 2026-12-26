@@ -42,7 +42,7 @@ export function Layout({
 
   const navGroups: NavGroup[] = [
     {
-      label: 'Fleet & Support (Shantanu)',
+      label: 'Fleet & Support',
       items: [
         { to: '/support/fleet', label: 'Fleet & Vehicles', icon: <Car className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
         { to: '/support/documents', label: 'Vehicle Documents', icon: <FileText className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
@@ -57,26 +57,26 @@ export function Layout({
       items: [
         { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
         { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
+        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['learner', 'parent'] },
         { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner', 'parent'] },
         { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
       ],
     },
     {
-      label: 'Office & Billing (Atharv)',
+      label: 'Office & Billing',
       items: [
         { to: '/office', label: 'Office Dashboard & CRM', icon: <Building2 className="h-4 w-4" />, roles: ['admin', 'staff'] },
       ],
     },
     {
-      label: 'Operations (Rutraj)',
+      label: 'Operations',
       items: [
         { to: '/operations/calendar', label: 'Timetable & Bookings', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
         { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/operations/my-lessons', label: 'My Lessons', icon: <BookOpen className="h-4 w-4" />, roles: ['learner', 'admin', 'staff'] },
+        { to: '/operations/my-lessons', label: 'My Lessons', icon: <BookOpen className="h-4 w-4" />, roles: ['learner'] },
         { to: '/operations/instructor-log', label: 'Lesson Feedback Log', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['instructor', 'admin', 'staff'] },
-        { to: '/operations/parent', label: 'Parent Portal', icon: <FileCheck2 className="h-4 w-4" />, roles: ['parent', 'admin', 'staff'] },
-        { to: '/operations/disruptions', label: 'Disruptions Queue', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+        { to: '/operations/parent', label: 'Parent Portal', icon: <FileCheck2 className="h-4 w-4" />, roles: ['parent'] },
+        { to: '/operations/disruptions', label: 'Disruptions Queue', icon: <AlertTriangle className="h-4 w-4" />, roles: ['staff', 'mechanic'] },
         { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <ShieldAlert className="h-4 w-4" />, roles: ['admin', 'staff'] },
       ],
     },
@@ -177,23 +177,11 @@ export function Layout({
             </button>
             <div className="hidden sm:block">
               <p className="text-sm font-semibold text-navy-900 dark:text-white">Pune Branch · Support & Fleet Suite</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Branch feat/support-v2 · Asia/Kolkata</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Asia/Kolkata</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              to="/support/notifications"
-              className="relative rounded-lg p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800"
-              title="Notifications"
-            >
-              <Bell className="h-5 w-5" />
-              {unreadCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums">
-                  {unreadCount}
-                </span>
-              )}
-            </Link>
             <button
               onClick={toggleTheme}
               className="rounded-lg p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800"
