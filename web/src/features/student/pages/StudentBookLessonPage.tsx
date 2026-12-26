@@ -11,12 +11,11 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../../shared/auth';
+import { useLiveSync } from '../../../shared/useLiveSync';
+import { getTodayIst } from '../../../shared/dateUtils';
 import { formatINR, formatShortDate, formatTimeRange, labelize, studentApi } from '../studentApi';
 import type { Enrollment, Learner } from '../../office/types';
 import type { SlotItem, UsageSummary } from '../../operations/types';
-
-const getTodayIst = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
 const getCurrentIstMinutes = () => {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -58,6 +57,7 @@ export function StudentBookLessonPage() {
   const [pickup, setPickup] = useState('');
 
   const [slots, setSlots] = useState<SlotItem[]>([]);
+  const [slotSelections, setSlotSelections] = useState<Record<string, { instructorId?: string; vehicleId?: string }>>({});
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
 
@@ -272,6 +272,33 @@ export function StudentBookLessonPage() {
   useEffect(() => {
     loadSlots();
   }, [loadSlots]);
+
+  useLiveSync(
+    () => {
+      if (!confirmSlot && !submitting) {
+        refreshContext();
+        loadSlots();
+      }
+    },
+    { intervalMs: 30_000, matchPrefixes: ['/operations/', '/support/', '/office/'] }
+  );
+
+  // Group duplicate (start, end) combinations so each time window renders ONCE
+  const groupedSlots = useMemo(() => {
+    const map = new Map<string, { key: string; start: string; end: string; items: SlotItem[] }>();
+    for (const s of slots) {
+      const key = `${s.start}|${s.end}`;
+      let group = map.get(key);
+      if (!group) {
+        group = { key, start: s.start, end: s.end, items: [] };
+        map.set(key, group);
+      }
+      group.items.push(s);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
+    );
+  }, [slots]);
 
   const openConfirmModal = (slot: SlotItem) => {
     setError(null);
@@ -555,34 +582,102 @@ export function StudentBookLessonPage() {
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {slots.slice(0, 24).map((slot) => {
-              const key = `${slot.start}-${slot.vehicleId || 'none'}-${slot.instructorId}`;
+            {groupedSlots.map((group) => {
+              const sel = slotSelections[group.key] || {};
+              const uniqueInstructors = Array.from(
+                new Map(
+                  group.items.map((it) => [it.instructorId, it.instructorName || it.instructorId]),
+                ).entries(),
+              );
+              const selectedInstructorId = sel.instructorId || '';
+              const compatibleItems = selectedInstructorId
+                ? group.items.filter((it) => it.instructorId === selectedInstructorId)
+                : group.items;
+              const uniqueVehicles = selectedOption.requiresVehicle
+                ? Array.from(
+                    new Map(
+                      compatibleItems
+                        .filter((it) => it.vehicleId)
+                        .map((it) => [it.vehicleId as string, it.vehicleRegNo || (it.vehicleId as string)]),
+                    ).entries(),
+                  )
+                : [];
+              const selectedVehicleId = sel.vehicleId || '';
+              const chosenSlot =
+                compatibleItems.find(
+                  (it) => !selectedVehicleId || it.vehicleId === selectedVehicleId,
+                ) || compatibleItems[0] || group.items[0];
+
               return (
                 <div
-                  key={key}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 p-4 transition hover:border-teal-500 dark:border-navy-800"
+                  key={group.key}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-teal-500 dark:border-navy-800"
                 >
-                  <div>
-                    <p className="text-base font-bold text-navy-900 dark:text-white">
-                      {formatTimeRange(slot.start, slot.end)}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      Instructor: <strong>{slot.instructorName || slot.instructorId}</strong>
-                      {selectedOption.requiresVehicle && slot.vehicleId && (
-                        <>
-                          {' '}· Vehicle: <strong>{slot.vehicleRegNo || slot.vehicleId}</strong>
-                        </>
+                  <div className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-base font-bold text-navy-900 dark:text-white">
+                          {formatTimeRange(group.start, group.end)}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {selectedOption.durationMin} min ·{' '}
+                          {selectedOption.isPaid ? formatINR(selectedOption.chargePaise) : 'Included in course'}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
+                        {uniqueInstructors.length} avail
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <select
+                        value={selectedInstructorId}
+                        onChange={(e) =>
+                          setSlotSelections((prev) => ({
+                            ...prev,
+                            [group.key]: { instructorId: e.target.value, vehicleId: '' },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+                      >
+                        <option value="">Any Available Instructor ({uniqueInstructors.length})</option>
+                        {uniqueInstructors.map(([id, name]) => (
+                          <option key={id} value={id}>
+                            {name} ({id})
+                          </option>
+                        ))}
+                      </select>
+
+                      {selectedOption.requiresVehicle && uniqueVehicles.length > 0 && (
+                        <select
+                          value={selectedVehicleId}
+                          onChange={(e) =>
+                            setSlotSelections((prev) => ({
+                              ...prev,
+                              [group.key]: { ...prev[group.key], vehicleId: e.target.value },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+                        >
+                          <option value="">Any Compatible Vehicle ({uniqueVehicles.length})</option>
+                          {uniqueVehicles.map(([id, label]) => (
+                            <option key={id} value={id}>
+                              {label} ({id})
+                            </option>
+                          ))}
+                        </select>
                       )}
                       {!selectedOption.requiresVehicle && (
-                        <>
-                          {' '}· <strong>{kind === 'simulator' ? 'Simulator Bay' : 'Classroom (Group)'}</strong>
-                        </>
+                        <p className="text-[11px] text-slate-500">
+                          Resource: <strong>{kind === 'simulator' ? 'Simulator Bay' : 'Classroom (Group)'}</strong>
+                        </p>
                       )}
-                    </p>
+                    </div>
                   </div>
+
                   <button
-                    onClick={() => openConfirmModal(slot)}
-                    className="mt-3 w-full rounded-lg bg-teal-600 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                    onClick={() => openConfirmModal(chosenSlot)}
+                    className="w-full rounded-lg bg-teal-600 py-2 text-xs font-semibold text-white hover:bg-teal-700"
                   >
                     Select Slot
                   </button>
