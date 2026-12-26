@@ -54,7 +54,7 @@ def _recipient_filter(user: CurrentUser):
     if user.linked_learner_ids:
         clauses.append(Notification.learner_id.in_(user.linked_learner_ids))
     base = or_(*clauses)
-    if user.role == "admin":
+    if user.role in ("admin", "staff"):
         return and_(base, Notification.notification_type != "mock_test")
     return base
 
