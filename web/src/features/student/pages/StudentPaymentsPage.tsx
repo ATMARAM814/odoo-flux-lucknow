@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { CreditCard, Printer } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, CreditCard, Printer } from 'lucide-react';
 import { useAuth } from '../../../shared/auth';
 import { formatINR, formatShortDate, labelize, studentApi } from '../studentApi';
 import type { Invoice } from '../../office/types';
@@ -11,9 +11,16 @@ export function StudentPaymentsPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [balance, setBalance] = useState<StudentBalance | null>(null);
   const [selected, setSelected] = useState<Invoice | null>(null);
+  const [payTarget, setPayTarget] = useState<Invoice | null>(null);
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState<'upi' | 'card' | 'cash'>('upi');
+  const [payRef, setPayRef] = useState('');
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const load = () => {
     if (!learnerId) return;
     setLoading(true);
     Promise.allSettled([studentApi.getInvoices(learnerId), studentApi.getBalance(learnerId)]).then(
@@ -23,16 +30,65 @@ export function StudentPaymentsPage() {
         setLoading(false);
       },
     );
+  };
+
+  useEffect(() => {
+    load();
   }, [learnerId]);
+
+  const handlePaySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payTarget) return;
+    const rupees = Number(payAmount);
+    if (!Number.isFinite(rupees) || rupees <= 0) {
+      setError('Please enter a valid payment amount greater than ₹0.');
+      return;
+    }
+    const amountPaise = Math.round(rupees * 100);
+    if (amountPaise > payTarget.duePaise) {
+      setError(`Amount cannot exceed pending due of ${formatINR(payTarget.duePaise)}.`);
+      return;
+    }
+    setPaying(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const p = await studentApi.payInvoice(
+        payTarget.id,
+        {
+          amountPaise,
+          method: payMethod,
+          reference: payRef.trim() || undefined,
+        },
+        `student-pay-${payTarget.id}-${Date.now()}`,
+      );
+      setPayTarget(null);
+      setPayRef('');
+      setNotice(`Payment of ${formatINR(p.amountPaise)} confirmed (Demo Checkout) — Receipt ${p.receiptNumber}.`);
+      load();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setPaying(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-bold text-navy-900 dark:text-white">Payments & Invoices</h1>
         <p className="text-sm text-slate-500">
-          Payments are recorded by FirstGear front office (Cash, UPI, or Card). Government RTO fees are shown separately from school charges.
+          View itemized school charges, GST, separate government RTO fees, and pay pending installments securely.
         </p>
       </div>
+
+      {error && <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+      {notice && (
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
 
       {/* Balance Cards */}
       <div className="grid gap-4 sm:grid-cols-4">
@@ -48,13 +104,6 @@ export function StudentPaymentsPage() {
           </div>
         ))}
       </div>
-
-      {balance?.hasPendingDues && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-xs text-teal-800 dark:border-teal-900 dark:bg-teal-900/20 dark:text-teal-200">
-          <CreditCard className="mr-1.5 inline h-4 w-4" />
-          Pending fees of <strong>{formatINR(balance.duePaise)}</strong> can be settled at the FirstGear office by Cash, UPI, or Card before your RTO driving test.
-        </div>
-      )}
 
       {/* Invoices Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-navy-800 dark:bg-navy-900">
@@ -74,7 +123,7 @@ export function StudentPaymentsPage() {
                 <th className="px-4 py-3 text-right">Total</th>
                 <th className="px-4 py-3 text-right">Due</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3"></th>
+                <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
@@ -95,12 +144,28 @@ export function StudentPaymentsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <button
-                      onClick={() => setSelected(inv)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
-                    >
-                      <Printer className="h-3.5 w-3.5" /> View
-                    </button>
+                    <div className="flex gap-2">
+                      {inv.duePaise > 0 && (
+                        <button
+                          onClick={() => {
+                            setPayTarget(inv);
+                            setPayAmount(String(inv.duePaise / 100));
+                            setPayMethod('upi');
+                            setPayRef('');
+                            setError(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" /> Pay Now
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setSelected(inv)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                      >
+                        <Printer className="h-3.5 w-3.5" /> Receipt
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -109,7 +174,82 @@ export function StudentPaymentsPage() {
         )}
       </div>
 
-      {/* Invoice Detail Modal */}
+      {/* Pay Now Modal (Demo Checkout) */}
+      {payTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
+          <form
+            onSubmit={handlePaySubmit}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-900 space-y-4"
+          >
+            <div>
+              <h3 className="text-lg font-bold text-navy-900 dark:text-white">
+                Pay Invoice {payTarget.invoiceNumber}
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Pending Due: <strong className="text-rose-600">{formatINR(payTarget.duePaise)}</strong> · Demo payment mode (no real bank charge).
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Amount to Pay (₹)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="1"
+                max={payTarget.duePaise / 100}
+                required
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Payment Method
+              </label>
+              <select
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value as 'upi' | 'card' | 'cash')}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+              >
+                <option value="upi">UPI</option>
+                <option value="card">Card</option>
+                <option value="cash">Cash (Office Counter)</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Transaction Reference (optional)
+              </label>
+              <input
+                value={payRef}
+                onChange={(e) => setPayRef(e.target.value)}
+                placeholder="e.g., UPI/123456"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPayTarget(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={paying}
+                className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              >
+                {paying ? 'Processing...' : `Pay ${payAmount ? `₹${payAmount}` : ''}`}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Invoice Detail / Receipt Modal */}
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
@@ -151,7 +291,7 @@ export function StudentPaymentsPage() {
 
             {selected.payments.length > 0 && (
               <div className="mt-5 border-t pt-3">
-                <p className="mb-1.5 text-xs font-semibold text-navy-900">Receipts</p>
+                <p className="mb-1.5 text-xs font-semibold text-navy-900">Payment Receipts</p>
                 {selected.payments.map((p) => (
                   <div key={p.id} className="flex justify-between text-xs text-slate-600">
                     <span>{p.receiptNumber} · {p.method.toUpperCase()} {p.reference ? `(${p.reference})` : ''}</span>

@@ -1247,6 +1247,118 @@ def record_payment(
     return JSONResponse(status_code=201, content=out)
 
 
+@router.post("/invoices/{invoice_id}/pay", response_model=PaymentOut, status_code=201)
+def student_pay_invoice(
+    invoice_id: str,
+    payload: PaymentCreate,
+    request: Request,
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """Allow an authenticated learner to submit payment for their own invoice (demo checkout)."""
+    path = str(request.url.path)
+    cached = get_idempotent_response(db, idempotency_key, "POST", path)
+    if cached is not None:
+        return JSONResponse(status_code=cached[0], content=cached[1])
+
+    inv = db.get(Invoice, invoice_id)
+    if not inv:
+        raise OfficeError(404, "INVOICE_NOT_FOUND", f"Invoice '{invoice_id}' not found.")
+    if user.role == "learner":
+        if user.learner_id != inv.learner_id:
+            raise OfficeError(403, "FORBIDDEN", "You can only pay your own invoices.")
+    elif not user.is_office_staff:
+        raise OfficeError(403, "FORBIDDEN", "Not authorized to pay this invoice.")
+
+    if inv.status == "void":
+        raise OfficeError(409, "INVOICE_VOID", "Cannot pay a void invoice.")
+    if payload.amount_paise <= 0:
+        raise OfficeError(422, "INVALID_AMOUNT", "Payment amount must be greater than zero.")
+    if idempotency_key:
+        existing_pay = db.execute(
+            select(Payment).where(Payment.idempotency_key == idempotency_key)
+        ).scalar_one_or_none()
+        if existing_pay:
+            return existing_pay
+    if payload.amount_paise > inv.due_paise:
+        raise OfficeError(
+            409,
+            "OVERPAYMENT_NOT_ALLOWED",
+            f"Payment exceeds pending due of ₹{inv.due_paise / 100:.2f}.",
+        )
+
+    received_at = payload.received_at or datetime.now(timezone.utc)
+    payment = Payment(
+        id=new_id("PAY"),
+        invoice_id=inv.id,
+        learner_id=inv.learner_id,
+        receipt_number=generate_receipt_number(db, received_at),
+        amount_paise=payload.amount_paise,
+        method=payload.method,
+        reference=payload.reference or f"DEMO/{payload.method.upper()}/{uuid.uuid4().hex[:6].upper()}",
+        received_at=received_at,
+        recorded_by=user.user_id,
+        idempotency_key=idempotency_key,
+        notes=payload.notes or "Paid via Student Portal (Demo)",
+    )
+    db.add(payment)
+    recalculate_invoice(db, inv)
+    db.commit()
+    db.refresh(payment)
+
+    out = PaymentOut.model_validate(payment).model_dump(mode="json", by_alias=True)
+    store_idempotent_response(db, idempotency_key, "POST", path, 201, out)
+    return JSONResponse(status_code=201, content=out)
+
+
+@router.post("/invoices/{invoice_id}/remind")
+def send_payment_reminder(
+    invoice_id: str,
+    db: Session = Depends(get_db),
+    _: UserContext = Depends(require_roles({"admin", "staff"})),
+):
+    """Send a real in-app payment reminder notification to the student's portal."""
+    inv = db.get(Invoice, invoice_id)
+    if not inv:
+        raise OfficeError(404, "INVOICE_NOT_FOUND", f"Invoice '{invoice_id}' not found.")
+    if inv.due_paise <= 0:
+        raise OfficeError(409, "INVOICE_ALREADY_PAID", "This invoice is already fully paid.")
+
+    due_inr = inv.due_paise / 100
+    msg = f"Payment reminder: ₹{due_inr:,.2f} is pending on invoice {inv.invoice_number}. Please pay from Payments & Invoices in your Student Portal."
+    dedupe_key = f"pay-remind-{inv.id}-{date.today().isoformat()}"
+
+    notified = False
+    try:
+        from app.core.database import SessionLocal as CoreSessionLocal
+        from app.core.models import User as CoreUser
+        from app.features.support.models import Notification
+
+        with CoreSessionLocal() as core_db:
+            learner_user = core_db.query(CoreUser).filter(CoreUser.learner_id == inv.learner_id).first()
+            recipient_id = learner_user.id if learner_user else f"U-{inv.learner_id}"
+            existing = core_db.query(Notification).filter(Notification.dedupe_key == dedupe_key).first()
+            if not existing:
+                n = Notification(
+                    id=new_id("NTF"),
+                    recipient_user_id=recipient_id,
+                    learner_id=inv.learner_id,
+                    notification_type="pending_payment",
+                    message=msg,
+                    dedupe_key=dedupe_key,
+                    is_read=False,
+                    due_at=datetime.now(timezone.utc),
+                )
+                core_db.add(n)
+                core_db.commit()
+            notified = True
+    except Exception as exc:
+        return {"ok": True, "notified": False, "message": msg, "detail": f"Notification store unavailable: {exc}"}
+
+    return {"ok": True, "notified": notified, "invoiceId": inv.id, "learnerId": inv.learner_id, "message": msg}
+
+
 @router.get("/balance", response_model=BalanceOut)
 def get_balance(
     enrollment_id: Optional[str] = Query(default=None, alias="enrollmentId"),

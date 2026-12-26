@@ -244,16 +244,25 @@ export function BillingPage() {
                         {inv.duePaise > 0 && (
                           <button
                             className="fg-btn fg-btn-primary fg-btn-sm"
-                            onClick={() => {
-                              setPayTarget(inv);
-                              setPayForm({ amountRupees: String(inv.duePaise / 100), method: "upi", reference: "", notes: "" });
+                            onClick={async () => {
+                              setError(null);
+                              try {
+                                const res = await officeApi.sendPaymentReminder(inv.id);
+                                setNotice(
+                                  res.notified
+                                    ? `Payment reminder sent to ${inv.learnerName || inv.learnerId}'s Student Portal notifications.`
+                                    : `Reminder created: ${res.message}`
+                                );
+                              } catch (err: any) {
+                                setError(err.message);
+                              }
                             }}
                           >
-                            <CreditCard size={13} /> Pay
+                            <CreditCard size={13} /> Send Reminder
                           </button>
                         )}
                         <button className="fg-btn fg-btn-sm" onClick={() => setPrintTarget(inv)}>
-                          <Printer size={13} /> Print
+                          <Printer size={13} /> History / Print
                         </button>
                       </div>
                     </td>

@@ -317,42 +317,10 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
 
         {tab === "documents" && (
           <div>
-            <div className="fg-grid-2" style={{ marginBottom: 20 }}>
-              <form onSubmit={handleUpload} style={{ border: "1px solid var(--fg-border)", borderRadius: 10, padding: 14 }}>
-                <h3 style={{ marginTop: 0, fontSize: 14.5 }}><FileUp size={15} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />Upload Synthetic Document</h3>
-                <div className="fg-form-grid">
-                  <div className="fg-field">
-                    <label>Document Type</label>
-                    <select className="fg-select" value={docType} onChange={(e) => setDocType(e.target.value)}>
-                      <option value="id_proof">Identity Proof</option>
-                      <option value="address_proof">Address Proof</option>
-                      <option value="photo">Student Photograph</option>
-                      <option value="existing_ll">Existing Learner's Licence</option>
-                      <option value="existing_dl">Existing Driving Licence</option>
-                      <option value="enrollment_form">Enrollment Form</option>
-                    </select>
-                  </div>
-                  <div className="fg-field">
-                    <label>Title</label>
-                    <input className="fg-input" placeholder="e.g., Synthetic Aadhaar" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
-                  </div>
-                </div>
-                <div className="fg-field" style={{ marginTop: 10 }}>
-                  <label>File (PNG, JPG, WebP, PDF — max 5 MB)</label>
-                  <input className="fg-input" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" onChange={(e) => setDocFile(e.target.files?.[0] || null)} required />
-                </div>
-                <button className="fg-btn fg-btn-primary fg-btn-sm" style={{ marginTop: 10 }} type="submit" disabled={!docFile}>
-                  Upload Document
-                </button>
-              </form>
-
-              <div style={{ border: "1px solid var(--fg-border)", borderRadius: 10, padding: 14 }}>
-                <h3 style={{ marginTop: 0, fontSize: 14.5 }}>Digital Enrollment Signature</h3>
-                <p style={{ marginTop: 0, fontSize: 12.5, color: "var(--fg-muted)" }}>
-                  Sign below using mouse or finger on mobile. Saved permanently with timestamp.
-                </p>
-                <SignaturePad onSave={handleSaveSignature} />
-              </div>
+            <div className="fg-alert fg-alert-ok" style={{ marginBottom: 16, background: "#effcfb", borderColor: "#90ebe5", color: "#0d6668" }}>
+              <span>
+                <strong>Verification View:</strong> Students upload their documents and submit their digital enrollment signature from the <strong>Student Portal → Documents</strong>. Review, preview/download, and verify or reject them below.
+              </span>
             </div>
 
             <div className="fg-table-wrap">
