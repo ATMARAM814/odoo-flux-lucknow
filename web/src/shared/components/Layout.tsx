@@ -136,7 +136,6 @@ export function Layout({
         { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/billing', label: 'Billing & Payments', icon: <CreditCard className="h-4 w-4" />, roles: ['staff'] },
-        { to: '/support/mock-test', label: 'Mock Test Management', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['staff', 'admin'] },
       ],
     },
     {
