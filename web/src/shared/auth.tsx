@@ -16,7 +16,9 @@ const USER_CACHE_KEY = 'firstgear_user';
 
 function readCachedUser(): AuthUser | null {
   try {
-    const raw = localStorage.getItem(USER_CACHE_KEY);
+    // Always use per-tab sessionStorage so cached user matches the per-tab JWT token.
+    localStorage.removeItem(USER_CACHE_KEY);
+    const raw = sessionStorage.getItem(USER_CACHE_KEY);
     return raw ? (JSON.parse(raw) as AuthUser) : null;
   } catch {
     return null;
@@ -25,8 +27,9 @@ function readCachedUser(): AuthUser | null {
 
 function writeCachedUser(u: AuthUser | null) {
   try {
-    if (u) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
-    else localStorage.removeItem(USER_CACHE_KEY);
+    localStorage.removeItem(USER_CACHE_KEY);
+    if (u) sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+    else sessionStorage.removeItem(USER_CACHE_KEY);
   } catch {
     // ignore storage errors
   }
