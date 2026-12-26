@@ -352,82 +352,86 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
 
           {/* 2. SCHOOL-WIDE ALERTS & ISSUES */}
           {tab === 'alerts' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Card className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold flex items-center gap-2 text-rose-700 dark:text-rose-300">
-                    <AlertTriangle className="h-4 w-4" /> Unresolved Breakdowns ({data.alerts.unresolvedBreakdowns.length})
-                  </h3>
-                </div>
-                {data.alerts.unresolvedBreakdowns.length === 0 ? (
-                  <p className="text-xs text-slate-500">No unresolved breakdowns.</p>
-                ) : (
-                  data.alerts.unresolvedBreakdowns.map((b) => (
-                    <div key={b.id} className="rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 p-3 text-xs">
-                      <p className="font-semibold">{b.vehicleId} · {b.location} <Badge tone="rose">{b.severity}</Badge></p>
-                      <p className="text-slate-600 dark:text-slate-300 mt-0.5">Reported by {b.reportedBy} · {formatDateTime(b.reportedAt)}</p>
-                    </div>
-                  ))
-                )}
-              </Card>
-
-              <Card className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold flex items-center gap-2 text-amber-700 dark:text-amber-300">
-                    <Wrench className="h-4 w-4" /> Vehicles Due for Maintenance ({data.alerts.maintenanceDue.length})
-                  </h3>
-                </div>
-                {data.alerts.maintenanceDue.length === 0 ? (
-                  <p className="text-xs text-slate-500">All vehicles are within service schedule.</p>
-                ) : (
-                  data.alerts.maintenanceDue.map((m) => (
-                    <div key={m.id} className="flex items-center justify-between rounded-lg border border-amber-200 dark:border-amber-900/50 p-2.5 text-xs">
-                      <span className="font-medium">{m.label}</span>
-                      <Badge tone="amber">Due {formatDate(m.dueDate)}</Badge>
-                    </div>
-                  ))
-                )}
-              </Card>
-
-              <Card className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold flex items-center gap-2">
-                    <Car className="h-4 w-4 text-navy-700 dark:text-navy-300" /> Currently Unavailable Vehicles ({data.alerts.unavailableVehicles.length})
-                  </h3>
-                </div>
-                {data.alerts.unavailableVehicles.length === 0 ? (
-                  <p className="text-xs text-slate-500">All vehicles are available.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {data.alerts.unavailableVehicles.map((v) => (
-                      <div key={v.id} className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-navy-800 p-2.5 text-xs">
-                        <span className="font-medium">{v.label}</span>
-                        <Badge tone={v.status === 'breakdown' ? 'rose' : 'amber'}>{v.status.replace('_', ' ')}</Badge>
-                      </div>
-                    ))}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              <div className="space-y-4">
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold flex items-center gap-2 text-amber-700 dark:text-amber-300">
+                      <Wrench className="h-4 w-4" /> Vehicles Due for Maintenance ({data.alerts.maintenanceDue.length})
+                    </h3>
                   </div>
-                )}
-              </Card>
-
-              <Card className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-teal-600" /> Expiring Vehicle Documents ({data.alerts.expiringDocs.length})
-                  </h3>
-                </div>
-                {data.alerts.expiringDocs.length === 0 ? (
-                  <p className="text-xs text-slate-500">No documents expiring within 30 days.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {data.alerts.expiringDocs.map((d) => (
-                      <div key={d.id} className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-navy-800 p-2.5 text-xs">
-                        <span><b>{d.vehicleId}</b> · {d.title}</span>
-                        <Badge tone={d.expired ? 'rose' : 'amber'}>{d.expired ? 'Expired' : formatDate(d.expiryDate)}</Badge>
+                  {data.alerts.maintenanceDue.length === 0 ? (
+                    <p className="text-xs text-slate-500">All vehicles are within service schedule.</p>
+                  ) : (
+                    data.alerts.maintenanceDue.map((m) => (
+                      <div key={m.id} className="flex items-center justify-between rounded-lg border border-amber-200 dark:border-amber-900/50 p-2.5 text-xs">
+                        <span className="font-medium">{m.label}</span>
+                        <Badge tone="amber">Due {formatDate(m.dueDate)}</Badge>
                       </div>
-                    ))}
+                    ))
+                  )}
+                </Card>
+
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-teal-600" /> Expiring Vehicle Documents ({data.alerts.expiringDocs.length})
+                    </h3>
                   </div>
-                )}
-              </Card>
+                  {data.alerts.expiringDocs.length === 0 ? (
+                    <p className="text-xs text-slate-500">No documents expiring within 30 days.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {data.alerts.expiringDocs.map((d) => (
+                        <div key={d.id} className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-navy-800 p-2.5 text-xs">
+                          <span><b>{d.vehicleId}</b> · {d.title}</span>
+                          <Badge tone={d.expired ? 'rose' : 'amber'}>{d.expired ? 'Expired' : formatDate(d.expiryDate)}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </div>
+
+              <div className="space-y-4">
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold flex items-center gap-2 text-rose-700 dark:text-rose-300">
+                      <AlertTriangle className="h-4 w-4" /> Unresolved Breakdowns ({data.alerts.unresolvedBreakdowns.length})
+                    </h3>
+                  </div>
+                  {data.alerts.unresolvedBreakdowns.length === 0 ? (
+                    <p className="text-xs text-slate-500">No unresolved breakdowns.</p>
+                  ) : (
+                    data.alerts.unresolvedBreakdowns.map((b) => (
+                      <div key={b.id} className="rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 p-3 text-xs">
+                        <p className="font-semibold">{b.vehicleId} · {b.location} <Badge tone="rose">{b.severity}</Badge></p>
+                        <p className="text-slate-600 dark:text-slate-300 mt-0.5">Reported by {b.reportedBy} · {formatDateTime(b.reportedAt)}</p>
+                      </div>
+                    ))
+                  )}
+                </Card>
+
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <Car className="h-4 w-4 text-navy-700 dark:text-navy-300" /> Currently Unavailable Vehicles ({data.alerts.unavailableVehicles.length})
+                    </h3>
+                  </div>
+                  {data.alerts.unavailableVehicles.length === 0 ? (
+                    <p className="text-xs text-slate-500">All vehicles are available.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {data.alerts.unavailableVehicles.map((v) => (
+                        <div key={v.id} className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-navy-800 p-2.5 text-xs">
+                          <span className="font-medium">{v.label}</span>
+                          <Badge tone={v.status === 'breakdown' ? 'rose' : 'amber'}>{v.status.replace('_', ' ')}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </div>
 
               <Card className="p-4 space-y-3 lg:col-span-2">
                 <div className="flex items-center justify-between">
