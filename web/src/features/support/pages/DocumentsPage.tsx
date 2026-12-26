@@ -29,7 +29,7 @@ export function DocumentsPage() {
   const [docs, setDocs] = useState<VehicleDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('car');
   const [search, setSearch] = useState('');
 
   // Active modals bound to a specific vehicle
@@ -221,7 +221,6 @@ export function DocumentsPage() {
           </div>
           <div className="flex gap-2">
             {[
-              { k: '', l: 'All' },
               { k: 'car', l: 'Cars' },
               { k: 'scooter', l: 'Scooters' },
             ].map((t) => (

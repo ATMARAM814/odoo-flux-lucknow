@@ -78,7 +78,6 @@ export function FuelPage() {
   }, []);
 
   const totalFuel = costs.reduce((s, r) => s + r.fuelPaise, 0);
-  const totalService = costs.reduce((s, r) => s + r.servicePaise, 0);
   const totalOther = costs.reduce((s, r) => s + r.otherPaise, 0);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -115,9 +114,8 @@ export function FuelPage() {
         actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Record Expense</Button>}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
         <StatCard label="Total Fuel" value={formatPaise(totalFuel)} icon={<Fuel className="h-5 w-5" />} tone="teal" />
-        <StatCard label="Maintenance & Repairs" value={formatPaise(totalService)} tone="amber" />
         <StatCard label="Other Running Costs" value={formatPaise(totalOther)} tone="navy" />
       </div>
 

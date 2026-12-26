@@ -334,7 +334,7 @@ export function LicencesPage() {
       <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-sky-200 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/30 px-4 py-3 text-xs text-sky-900 dark:text-sky-200">
         <Info className="h-4 w-4 shrink-0 mt-0.5" />
         <span>
-          Government applications, fee payments, RTO appointment booking, and driving tests happen outside FirstGear. This unified module tracks progress, auto-calculates PDL eligibility (+30 days), and flags LL expiry reminders.
+          Government applications, fee payments, RTO appointment booking, and driving tests happen outside FirstGear.
         </span>
       </div>
 
