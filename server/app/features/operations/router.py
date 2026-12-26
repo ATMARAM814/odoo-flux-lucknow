@@ -125,6 +125,16 @@ def list_instructors(
     if status_filter:
         q = q.filter(Instructor.status == status_filter)
     rows = q.order_by(Instructor.id.asc()).all()
+    if user.role in ("admin", "staff"):
+        from app.core.models import User as CoreUser
+
+        linked_ids = {
+            u.instructor_id
+            for u in db.query(CoreUser)
+            .filter(CoreUser.role == "instructor", CoreUser.instructor_id.is_not(None))
+            .all()
+        }
+        rows = [r for r in rows if r.id in linked_ids]
     if vehicleType:
         rows = [r for r in rows if vehicleType in (r.vehicle_types or [])]
     return [service.serialize_instructor(db, ins) for ins in rows]
