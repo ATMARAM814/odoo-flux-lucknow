@@ -40,6 +40,7 @@ export function FinesPage() {
     reason: 'Red light jump',
     amountRupees: '1000',
     referenceNumber: `PN-CH-${Math.floor(Math.random() * 9000 + 1000)}`,
+    driverName: '',
   });
 
   const load = async () => {
@@ -73,15 +74,23 @@ export function FinesPage() {
           reason: form.reason,
           amountPaise: Math.round((Number(form.amountRupees) || 0) * 100),
           referenceNumber: form.referenceNumber,
+          driverName: form.driverName.trim() || undefined,
         }),
       });
       toast.push(
         res.needsManualReview
-          ? 'Fine saved — driver unclear, flagged for manual review'
+          ? (res.actualDriverName
+              ? `Fine saved — reported driver: ${res.actualDriverName} (manual review)`
+              : 'Fine saved — driver unclear, flagged for manual review')
           : `Fine matched to recorded driver: ${res.actualDriverName}`,
         res.needsManualReview ? 'info' : 'success',
       );
       setOpen(false);
+      setForm((prev) => ({
+        ...prev,
+        driverName: '',
+        referenceNumber: `PN-CH-${Math.floor(Math.random() * 9000 + 1000)}`,
+      }));
       load();
     } catch (e) {
       toast.push(e instanceof Error ? e.message : 'Failed to record fine', 'error');
@@ -159,7 +168,10 @@ export function FinesPage() {
                       ) : (
                         <div>
                           <Badge tone="amber">Manual Review Required</Badge>
-                          <p className="mt-1 text-slate-500">{f.reviewNotes || f.driverLookupStatus}</p>
+                          {f.actualDriverName && (
+                            <p className="mt-1">Driver: <b>{f.actualDriverName}</b></p>
+                          )}
+                          <p className="mt-0.5 text-slate-500">{f.reviewNotes || f.driverLookupStatus}</p>
                         </div>
                       )}
                     </td>
@@ -195,6 +207,13 @@ export function FinesPage() {
             <Input label="Challan Reference" value={form.referenceNumber} onChange={(e) => setForm({ ...form, referenceNumber: e.target.value })} required />
           </div>
           <Input label="Fine Date" type="date" value={form.fineDatetime} onChange={(e) => setForm({ ...form, fineDatetime: e.target.value })} required />
+          <Input
+            label="Who is Driving Vehicle?"
+            placeholder="e.g. Rahul Sharma (Learner) or Ramesh Joshi (Instructor)"
+            value={form.driverName}
+            onChange={(e) => setForm({ ...form, driverName: e.target.value })}
+            required
+          />
           <div className="grid grid-cols-2 gap-3">
             <Input label="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required />
             <Input label="Amount (₹)" type="number" min="0" value={form.amountRupees} onChange={(e) => setForm({ ...form, amountRupees: e.target.value })} required />

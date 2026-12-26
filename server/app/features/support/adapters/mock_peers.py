@@ -412,10 +412,41 @@ class MockOperationsAdapter:
         reassigned = []
         needs_rebooking = []
 
-        # Deterministic demo behavior: first affected lesson moves to V02 (if not already V02), others to rebooking queue
-        fallback_vehicle = "V02" if vehicle_id != "V02" else "V05"
+        # Determine broken vehicle's type and find compatible available vehicles of the SAME type only
+        broken_type = "scooter" if vehicle_id.upper().startswith("S") else "car"
+        compatible_ids: list[str] = []
+        try:
+            from app.core.database import SessionLocal
+            from app.features.support.models import Vehicle
+            db = SessionLocal()
+            try:
+                broken_v = db.get(Vehicle, vehicle_id)
+                if broken_v:
+                    broken_type = broken_v.vehicle_type
+                q = db.query(Vehicle).filter(
+                    Vehicle.status == "available",
+                    Vehicle.id != vehicle_id,
+                    Vehicle.vehicle_type == broken_type,
+                )
+                if broken_type == "car":
+                    q = q.filter(Vehicle.dual_control.is_(True))
+                compatible_ids = [v.id for v in q.order_by(Vehicle.id.asc()).all()]
+            finally:
+                db.close()
+        except Exception:
+            compatible_ids = (
+                [s for s in ("S02", "S03", "S04", "S05", "S06") if s != vehicle_id]
+                if broken_type == "scooter"
+                else [c for c in ("V02", "V05", "V01", "V04", "V06") if c != vehicle_id]
+            )
+
+        preferred = "S02" if broken_type == "scooter" else "V02"
+        fallback_vehicle: str | None = (
+            preferred if preferred in compatible_ids else (compatible_ids[0] if compatible_ids else None)
+        )
+
         for idx, lesson in enumerate(affected):
-            if idx == 0 and vehicle_id != fallback_vehicle:
+            if idx == 0 and fallback_vehicle and vehicle_id != fallback_vehicle:
                 lesson["vehicleId"] = fallback_vehicle
                 reassigned.append(
                     {
@@ -439,7 +470,7 @@ class MockOperationsAdapter:
                         "start": lesson["start"],
                         "end": lesson["end"],
                         "oldVehicleId": vehicle_id,
-                        "reason": "No compatible free vehicle available for this time slot",
+                        "reason": f"No compatible free {broken_type} available for this time slot",
                         "status": "needs_rebooking",
                     }
                 )

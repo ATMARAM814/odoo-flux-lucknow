@@ -24,6 +24,7 @@ class FineCreate(CamelModel):
     reason: str
     amount_paise: int
     reference_number: str
+    driver_name: str | None = None
     document_name: str | None = None
     review_notes: str | None = None
 
@@ -101,6 +102,9 @@ def create_fine(
     lookup_status = lookup.get("status", "unknown")
     needs_review = lookup_status != "matched"
 
+    reported_driver = payload.driver_name.strip() if payload.driver_name and payload.driver_name.strip() else None
+    actual_driver_name = lookup.get("actualDriverName") or reported_driver
+
     fine = TrafficFine(
         id=f"FINE-{uuid.uuid4().hex[:8].upper()}",
         vehicle_id=vehicle.id,
@@ -118,9 +122,9 @@ def create_fine(
         matched_instructor_id=lookup.get("instructorId"),
         matched_instructor_name=lookup.get("instructorName"),
         actual_driver_id=lookup.get("actualDriverId"),
-        actual_driver_name=lookup.get("actualDriverName"),
+        actual_driver_name=actual_driver_name,
         needs_manual_review=needs_review,
-        review_notes=payload.review_notes or lookup.get("reason"),
+        review_notes=payload.review_notes or (f"Reported driver: {reported_driver}" if reported_driver and needs_review else lookup.get("reason")),
         reported_by_user_id=user.user_id,
         reported_by_name=f"{user.name} ({user.instructor_id})" if user.instructor_id else user.name,
     )
