@@ -179,6 +179,51 @@ export const officeApi = {
     const qs = new URLSearchParams(params).toString();
     return req<PayrollReport>(`/payroll?${qs}`);
   },
+  getPayrollSummary: (params: Record<string, string>) => {
+    const qs = new URLSearchParams(params).toString();
+    return req<any>(`/payroll/summary?${qs}`);
+  },
+  updateInstructorRate: (instructorId: string, body: { newRatePaise: number; effectiveDate?: string; notes?: string }) =>
+    req<any>(`/payroll/instructors/${encodeURIComponent(instructorId)}/rate`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  createInstructorPayout: (
+    instructorId: string,
+    body: { amountPaise: number; method: string; notes?: string },
+    idemKey: string,
+  ) =>
+    req<any>(
+      `/payroll/instructors/${encodeURIComponent(instructorId)}/payout`,
+      { method: "POST", body: JSON.stringify(body) },
+      idemKey,
+    ),
+  createPayrollRazorpayOrder: (
+    instructorId: string,
+    body: { amountPaise: number; notes?: string },
+    idemKey: string,
+  ) =>
+    req<any>(
+      `/payroll/instructors/${encodeURIComponent(instructorId)}/razorpay/create-order`,
+      { method: "POST", body: JSON.stringify(body) },
+      idemKey,
+    ),
+  verifyPayrollRazorpayPayment: (body: {
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }) =>
+    req<any>(`/payroll/instructors/razorpay/verify`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updatePayoutStatus: (paymentId: string, body: { status: string; failureReason?: string }) =>
+    req<any>(`/payroll/payments/${encodeURIComponent(paymentId)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  getMyEarnings: (instructorId?: string) =>
+    req<any>(`/payroll/my-earnings${instructorId ? `?instructorId=${encodeURIComponent(instructorId)}` : ""}`),
   getOwnerReport: (params: Record<string, string>) => {
     const qs = new URLSearchParams(params).toString();
     return req<OwnerReport>(`/reports/owner?${qs}`);

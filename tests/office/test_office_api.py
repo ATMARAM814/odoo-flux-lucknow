@@ -433,3 +433,112 @@ def test_duplicate_course_invoice_blocked_and_three_installments(client):
     )
     assert future_pay.status_code == 422
     assert future_pay.json()["code"] == "INVALID_PAYMENT_DATE"
+
+
+def test_payroll_summary_rate_history_payouts_idempotency_and_instructor_rbac(client):
+    INSTRUCTOR_I02 = {"X-User-Id": "U_I02"}
+    INSTRUCTOR_I03 = {"X-User-Id": "U_I03", "X-User-Role": "instructor", "X-Instructor-Id": "I03"}
+
+    # 1. Initial payroll summary syncs real lessons (I02: 12 completed * 45m @ ₹200/hr = ₹1,800)
+    s1 = client.get("/api/v1/office/payroll/summary?period=month", headers=STAFF)
+    assert s1.status_code == 200
+    by_id = {r["instructorId"]: r for r in s1.json()["instructors"]}
+    assert "I02" in by_id
+    i02 = by_id["I02"]
+    assert i02["completedLessonCount"] == 12
+    assert i02["totalActualMinutes"] == 540
+    assert i02["allTimeEarningsPaise"] == 180000
+    assert i02["pendingBalancePaise"] == 180000
+    assert i02["lessons"][0]["earningsPaise"] == 15000  # 45 min @ ₹200/hr = ₹150
+
+    # 2. Updating hourly rate to ₹300/hr does NOT alter finalized historical earnings
+    rate_upd = client.put(
+        "/api/v1/office/payroll/instructors/I02/rate",
+        json={"newRatePaise": 30000, "notes": "Annual review"},
+        headers=STAFF,
+    )
+    assert rate_upd.status_code == 200
+    assert rate_upd.json()["oldRatePaise"] == 20000
+    assert rate_upd.json()["newRatePaise"] == 30000
+
+    # Instructor cannot edit their own rate (403)
+    bad_rate = client.put(
+        "/api/v1/office/payroll/instructors/I02/rate",
+        json={"newRatePaise": 50000},
+        headers=INSTRUCTOR_I02,
+    )
+    assert bad_rate.status_code == 403
+
+    # Finalized earnings remain ₹1,800
+    s2 = client.get("/api/v1/office/payroll/summary?period=month", headers=STAFF).json()
+    i02_after_rate = {r["instructorId"]: r for r in s2["instructors"]}["I02"]
+    assert i02_after_rate["allTimeEarningsPaise"] == 180000
+
+    # 3. Partial payout with idempotency (double click returns same record!)
+    idem_headers = {**STAFF, "Idempotency-Key": "payout-i02-part-001"}
+    p1 = client.post(
+        "/api/v1/office/payroll/instructors/I02/payout",
+        json={"amountPaise": 100000, "method": "simulated_bank"},
+        headers=idem_headers,
+    )
+    assert p1.status_code == 201
+    p2 = client.post(
+        "/api/v1/office/payroll/instructors/I02/payout",
+        json={"amountPaise": 100000, "method": "simulated_bank"},
+        headers=idem_headers,
+    )
+    assert p2.status_code == 201
+    assert p1.json()["payment"]["id"] == p2.json()["payment"]["id"]
+    assert p2.json()["duplicate"] is True
+
+    # Over-payout rejected (only ₹800 pending)
+    over = client.post(
+        "/api/v1/office/payroll/instructors/I02/payout",
+        json={"amountPaise": 90000, "method": "simulated_bank"},
+        headers=STAFF,
+    )
+    assert over.status_code == 409
+    assert over.json()["code"] == "PAYOUT_EXCEEDS_PENDING"
+
+    # Negative/zero rejected
+    neg = client.post(
+        "/api/v1/office/payroll/instructors/I02/payout",
+        json={"amountPaise": 0, "method": "simulated_bank"},
+        headers=STAFF,
+    )
+    assert neg.status_code == 422
+
+    # 4. Instructor can view own earnings, CANNOT view another instructor's earnings
+    mine = client.get("/api/v1/office/payroll/my-earnings", headers=INSTRUCTOR_I02)
+    assert mine.status_code == 200
+    assert mine.json()["instructorId"] == "I02"
+    assert mine.json()["totalPaidPaise"] == 100000
+    assert mine.json()["pendingPaise"] == 80000
+
+    forbidden = client.get("/api/v1/office/payroll/my-earnings?instructorId=I02", headers=INSTRUCTOR_I03)
+    assert forbidden.status_code == 403
+
+    # 5. Reversing a payout restores pending balance accurately
+    pay_id = p1.json()["payment"]["id"]
+    rev = client.patch(
+        f"/api/v1/office/payroll/payments/{pay_id}/status",
+        json={"status": "reversed", "failureReason": "Bank bounced"},
+        headers=STAFF,
+    )
+    assert rev.status_code == 200
+    assert rev.json()["payment"]["status"] == "reversed"
+
+    mine_after_rev = client.get("/api/v1/office/payroll/my-earnings", headers=INSTRUCTOR_I02).json()
+    assert mine_after_rev["totalPaidPaise"] == 0
+    assert mine_after_rev["pendingPaise"] == 180000
+
+    # 6. Full payout sets pending balance to 0
+    full_pay = client.post(
+        "/api/v1/office/payroll/instructors/I02/payout",
+        json={"amountPaise": 180000, "method": "simulated_upi"},
+        headers=STAFF,
+    )
+    assert full_pay.status_code == 201
+    final_mine = client.get("/api/v1/office/payroll/my-earnings", headers=INSTRUCTOR_I02).json()
+    assert final_mine["totalPaidPaise"] == 180000
+    assert final_mine["pendingPaise"] == 0

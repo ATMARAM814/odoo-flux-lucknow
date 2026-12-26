@@ -32,12 +32,21 @@ LicenceStage = Literal[
 ]
 
 
-def compute_ll_dates(ll_issue_date: date | None, recorded_expiry: date | None) -> tuple[date | None, date | None, str]:
+def compute_ll_dates(
+    ll_issue_date: date | None,
+    recorded_expiry: date | None,
+    stage: str | None = None,
+) -> tuple[date | None, date | None, str]:
     """
     Brief rules using calendar dates in Asia/Kolkata:
     - Earliest driving test = issue date + 30 days
     - Expiry = recorded expiry when available, else issue date + 6 calendar months
+    - Permanent licence issued preserves completed status rather than reverting to expired LL
     """
+    if stage == "permanent_licence_issued":
+        eligible_date = (ll_issue_date + timedelta(days=30)) if ll_issue_date else None
+        effective_expiry = recorded_expiry or ((ll_issue_date + relativedelta(months=6)) if ll_issue_date else None)
+        return eligible_date, effective_expiry, "permanent_issued"
     if not ll_issue_date:
         return None, recorded_expiry, "no_ll"
     eligible_date = ll_issue_date + timedelta(days=30)
@@ -192,11 +201,13 @@ def _serialize_case(
     balance = office.get_outstanding_balance(c.learner_id)
     practised = c.practised_vehicle_id or ops.get_practised_vehicle(c.learner_id)
     eligible_date, effective_expiry, eligibility_state = compute_ll_dates(
-        c.ll_issue_date, c.ll_recorded_expiry_date
+        c.ll_issue_date, c.ll_recorded_expiry_date, stage=c.stage
     )
     today = datetime.now(IST).date()
     days_waiting = max(0, (eligible_date - today).days) if eligible_date else None
-    days_expiry = (effective_expiry - today).days if effective_expiry else None
+    days_expiry_raw = (effective_expiry - today).days if effective_expiry else None
+    days_expiry = max(0, days_expiry_raw) if days_expiry_raw is not None else None
+    is_expired = bool(days_expiry_raw is not None and days_expiry_raw < 0 and c.stage != "permanent_licence_issued")
     attempts = (
         attempts_override
         if attempts_override is not None
@@ -239,6 +250,7 @@ def _serialize_case(
         "effectiveExpiryDate": effective_expiry.isoformat() if effective_expiry else None,
         "daysRemainingWaiting": days_waiting,
         "daysRemainingExpiry": days_expiry,
+        "isExpired": is_expired,
         "eligibilityState": eligibility_state,
         "nextAction": next_action,
         "llTestDate": c.ll_test_date.isoformat() if c.ll_test_date else None,
