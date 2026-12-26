@@ -163,6 +163,10 @@ export const officeApi = {
     req<Invoice>(`/invoices/${invoiceId}/items`, { method: "POST", body: JSON.stringify(body) }),
   recordPayment: (invoiceId: string, body: any, idemKey: string) =>
     req<Payment>(`/invoices/${invoiceId}/payments`, { method: "POST", body: JSON.stringify(body) }, idemKey),
+  sendPaymentReminder: (invoiceId: string) =>
+    req<{ ok: boolean; notified: boolean; message: string }>(`/invoices/${invoiceId}/remind`, {
+      method: "POST",
+    }),
   syncCharges: () => req<ChargeSyncResult>("/charges/sync", { method: "POST", body: JSON.stringify({}) }),
 
   // Payroll & Owner Reports

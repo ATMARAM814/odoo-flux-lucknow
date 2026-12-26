@@ -18,11 +18,22 @@ def _env_bool(name: str, default: bool) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _default_database_url() -> str:
+    env_url = os.getenv("DATABASE_URL")
+    if env_url:
+        return env_url
+    try:
+        from app.core.config import settings as core_settings
+        if core_settings.database_url:
+            return core_settings.database_url
+    except Exception:
+        pass
+    return "sqlite:///./office_dev.db"
+
+
 @dataclass
 class OfficeSettings:
-    database_url: str = field(
-        default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./office_dev.db")
-    )
+    database_url: str = field(default_factory=_default_database_url)
     mock_peers: bool = field(default_factory=lambda: _env_bool("MOCK_PEERS", True))
     operations_api_base: str = field(
         default_factory=lambda: os.getenv(

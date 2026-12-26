@@ -79,6 +79,16 @@ export const studentApi = {
     apiRequest<Invoice[]>(`/office/invoices?learnerId=${encodeURIComponent(learnerId)}`),
   getBalance: (learnerId: string) =>
     apiRequest<StudentBalance>(`/office/balance?learnerId=${encodeURIComponent(learnerId)}`),
+  payInvoice: (
+    invoiceId: string,
+    body: { amountPaise: number; method: 'upi' | 'card' | 'cash'; reference?: string; notes?: string },
+    idempotencyKey: string,
+  ) =>
+    apiRequest<any>(`/office/invoices/${invoiceId}/pay`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      idempotencyKey,
+    }),
 
   // --- Operations Module (reused directly) ---
   getUsage: opsApi.getUsage,
