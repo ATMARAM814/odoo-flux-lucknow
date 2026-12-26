@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { formatDateIst } from "../../../shared/dateUtils";
 import { officeApi } from "../api";
 import type { Course, Enrollment, Invoice, Learner, OfficeSettings } from "../types";
 import { formatDate, formatINR, formatLabel } from "../utils";
@@ -165,7 +166,7 @@ export function EnrollmentsPage({ onOpenLearner }: { onOpenLearner: (id: string)
                         </div>
                       </td>
                       <td><StatusBadge value={e.status} /></td>
-                      <td>{formatDate(e.enrolledOn)}</td>
+                      <td>{formatDateIst(e.createdAt || e.enrolledOn)}</td>
                     </tr>
                   );
                 })}

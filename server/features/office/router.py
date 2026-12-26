@@ -1695,14 +1695,23 @@ def send_payment_reminder(
                 n = Notification(
                     id=new_id("NTF"),
                     recipient_user_id=recipient_id,
+                    recipient_role="learner",
                     learner_id=inv.learner_id,
                     notification_type="pending_payment",
+                    title=f"Payment Reminder · {inv.invoice_number}",
                     message=msg,
                     dedupe_key=dedupe_key,
                     is_read=False,
+                    is_cancelled=False,
                     due_at=datetime.now(timezone.utc),
                 )
                 core_db.add(n)
+                core_db.commit()
+            else:
+                existing.is_read = False
+                existing.is_cancelled = False
+                existing.message = msg
+                existing.due_at = datetime.now(timezone.utc)
                 core_db.commit()
             notified = True
     except Exception as exc:

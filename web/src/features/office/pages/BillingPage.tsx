@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Banknote, Bell, Printer, RefreshCw, Search, Settings } from "lucide-react";
+import { Bell, Printer, RefreshCw, Search, Settings } from "lucide-react";
+import { formatDateIst, formatDateTimeIst } from "../../../shared/dateUtils";
 import { officeApi } from "../api";
 import type { Invoice, OfficeSettings } from "../types";
 import { formatDate, formatINR, formatLabel, makeIdemKey } from "../utils";
@@ -273,7 +274,7 @@ export function BillingPage() {
                   <tr key={inv.id}>
                     <td style={{ fontWeight: 650 }}>{inv.invoiceNumber}</td>
                     <td>{inv.learnerName || inv.learnerId} <span style={{ color: "var(--fg-muted)", fontSize: 12 }}>({inv.learnerId})</span></td>
-                    <td>{formatDate(inv.issueDate)}</td>
+                    <td>{formatDateIst(inv.createdAt || inv.issueDate)}</td>
                     <td className="num">{formatINR(inv.subtotalPaise - inv.discountPaise)}</td>
                     <td className="num">{formatINR(inv.gstPaise)}</td>
                     <td className="num" style={{ color: "var(--fg-info)" }}>{formatINR(inv.govtFeePaise)}</td>
@@ -284,32 +285,24 @@ export function BillingPage() {
                     <td>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         {inv.duePaise > 0 && (
-                          <>
-                            <button
-                              className="fg-btn fg-btn-primary fg-btn-sm"
-                              onClick={() => openPayModal(inv)}
-                            >
-                              <Banknote size={13} /> Record Payment
-                            </button>
-                            <button
-                              className="fg-btn fg-btn-sm"
-                              onClick={async () => {
-                                setError(null);
-                                try {
-                                  const res = await officeApi.sendPaymentReminder(inv.id);
-                                  setNotice(
-                                    res.notified
-                                      ? `Payment reminder sent to ${inv.learnerName || inv.learnerId}'s Student Portal notifications.`
-                                      : `Reminder created: ${res.message}`
-                                  );
-                                } catch (err: any) {
-                                  setError(err.message);
-                                }
-                              }}
-                            >
-                              <Bell size={13} /> Remind
-                            </button>
-                          </>
+                          <button
+                            className="fg-btn fg-btn-sm"
+                            onClick={async () => {
+                              setError(null);
+                              try {
+                                const res = await officeApi.sendPaymentReminder(inv.id);
+                                setNotice(
+                                  res.notified
+                                    ? `Payment reminder sent to ${inv.learnerName || inv.learnerId}'s Student Portal notifications.`
+                                    : `Could not send reminder: ${res.message}`
+                                );
+                              } catch (err: any) {
+                                setError(err.message);
+                              }
+                            }}
+                          >
+                            <Bell size={13} /> Remind
+                          </button>
                         )}
                         <button className="fg-btn fg-btn-sm" onClick={() => setPrintTarget(inv)}>
                           <Printer size={13} /> History / Print
@@ -433,69 +426,165 @@ export function BillingPage() {
         </Modal>
       )}
 
-      {printTarget && (
-        <Modal title={`Printable Invoice — ${printTarget.invoiceNumber}`} onClose={() => setPrintTarget(null)} maxWidth={700}>
-          <div className="fg-invoice-sheet">
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 18 }}>
-              <div>
-                <h2 style={{ margin: 0 }}>{settings?.schoolName || "FirstGear Driving School"}</h2>
-                <div style={{ fontSize: 12, color: "var(--fg-muted)" }}>{settings?.schoolAddress || "FC Road, Pune"}</div>
-                <div style={{ fontSize: 12, color: "var(--fg-muted)" }}>GSTIN: {settings?.schoolGstin || "DEMO"}</div>
+      {printTarget && (() => {
+        const issuedLabel = formatDateTimeIst(printTarget.createdAt || printTarget.issueDate);
+        const gstPct = (printTarget.gstRateBps / 100).toFixed(printTarget.gstRateBps % 100 === 0 ? 0 : 2);
+        const statusText =
+          printTarget.status === "paid"
+            ? "PAID IN FULL"
+            : printTarget.status === "partial"
+              ? "PARTIALLY PAID"
+              : formatLabel(printTarget.status).toUpperCase();
+
+        const handleStandalonePrint = () => {
+          const itemRows = printTarget.items
+            .map(
+              (it) => `<tr><td>${it.description}</td><td>${it.isGovtFee ? "Govt Pass-Through" : formatLabel(it.category)}</td><td class="num">${it.quantity}</td><td class="num">${formatINR(it.amountPaise)}</td></tr>`
+            )
+            .join("");
+          const payRows = printTarget.payments
+            .map(
+              (p) => `<tr><td><strong>${p.receiptNumber}</strong></td><td>${formatDateTimeIst(p.receivedAt)} IST</td><td>${p.method === "razorpay" ? "Razorpay (Test Mode)" : p.method.toUpperCase()}</td><td>${p.reference || "—"}</td><td class="num">${formatINR(p.amountPaise)}</td></tr>`
+            )
+            .join("");
+          const html = `<!doctype html><html><head><meta charset="utf-8"><title>Invoice — ${printTarget.invoiceNumber}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f1b30; margin: 0; padding: 32px; background: #fff; }
+  .box { max-width: 780px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; padding: 28px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0d9488; padding-bottom: 16px; }
+  .logo { height: 42px; object-fit: contain; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; font-size: 12.5px; background: #f8fafc; padding: 14px; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #cbd5e1; padding: 8px 6px; }
+  td { border-bottom: 1px solid #e2e8f0; padding: 9px 6px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .totals { width: 300px; margin: 16px 0 0 auto; font-size: 13px; }
+  .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+  .grand { border-top: 2px solid #0f1b30; margin-top: 6px; padding-top: 8px !important; font-size: 15px; font-weight: 800; }
+  @media print { body { padding: 0; } .box { border: none; padding: 12px; } }
+</style></head><body><div class="box">
+  <div class="head">
+    <div><img class="logo" src="${window.location.origin}/firstgear-logo.png" alt="FirstGear" />
+    <div style="font-size:11.5px;color:#64748b;margin-top:4px;">${settings?.schoolAddress || "Pune, Maharashtra"} · GSTIN: ${settings?.schoolGstin || "DEMO"}</div></div>
+    <div style="text-align:right"><div style="font-size:18px;font-weight:800;">TAX INVOICE &amp; RECEIPT</div>
+    <div style="font-size:11px;font-weight:700;margin-top:4px;color:${printTarget.status === "paid" ? "#166534" : printTarget.status === "partial" ? "#92400e" : "#334155"};">${statusText}</div></div>
+  </div>
+  <div class="meta">
+    <div><div style="color:#64748b;font-size:10.5px;font-weight:700;text-transform:uppercase;">Billed To</div>
+    <div style="font-weight:700;font-size:14px;margin-top:2px;">${printTarget.learnerName || printTarget.learnerId}</div>
+    <div>Learner ID: <strong>${printTarget.learnerId}</strong></div></div>
+    <div style="text-align:right"><div style="color:#64748b;font-size:10.5px;font-weight:700;text-transform:uppercase;">Invoice Details</div>
+    <div style="font-weight:700;font-size:14px;margin-top:2px;">${printTarget.invoiceNumber}</div>
+    <div>Issued: ${issuedLabel} IST</div>
+    <div>GST: ${gstPct}% (${printTarget.gstInclusive ? "Inclusive" : "Exclusive"})</div></div>
+  </div>
+  <table><thead><tr><th>Description</th><th>Category</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>${itemRows}</tbody></table>
+  <div class="totals">
+    <div><span>School Subtotal</span><span>${formatINR(printTarget.subtotalPaise - printTarget.discountPaise)}</span></div>
+    <div><span>GST (${gstPct}%)</span><span>${formatINR(printTarget.gstPaise)}</span></div>
+    ${printTarget.govtFeePaise > 0 ? `<div><span>Govt RTO Pass-Through</span><span>${formatINR(printTarget.govtFeePaise)}</span></div>` : ""}
+    <div class="grand"><span>Total Bill</span><span>${formatINR(printTarget.totalPaise)}</span></div>
+    <div style="color:#059669;font-weight:700;"><span>Amount Paid</span><span>${formatINR(printTarget.paidPaise)}</span></div>
+    <div style="color:${printTarget.duePaise > 0 ? "#dc2626" : "#059669"};font-weight:700;"><span>Remaining Balance</span><span>${formatINR(printTarget.duePaise)}</span></div>
+  </div>
+  ${printTarget.payments.length > 0 ? `<div style="margin-top:22px;"><div style="font-size:12px;font-weight:800;text-transform:uppercase;">Payment History</div><table><thead><tr><th>Receipt #</th><th>Date &amp; Time (IST)</th><th>Method</th><th>Reference</th><th class="num">Paid</th></tr></thead><tbody>${payRows}</tbody></table></div>` : ""}
+</div><script>window.onload = () => { window.print(); };</script></body></html>`;
+          const w = window.open("", "_blank", "width=840,height=900");
+          if (w) {
+            w.document.open();
+            w.document.write(html);
+            w.document.close();
+          }
+        };
+
+        return (
+          <Modal title={`Invoice & Payment History — ${printTarget.invoiceNumber}`} onClose={() => setPrintTarget(null)} maxWidth={740}>
+            <div className="fg-invoice-sheet">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #0d9488", paddingBottom: 14, marginBottom: 14 }}>
+                <div>
+                  <img src="/firstgear-logo.png" alt="FirstGear" style={{ height: 38, objectFit: "contain" }} />
+                  <div style={{ fontSize: 11.5, color: "var(--fg-muted)", marginTop: 4 }}>{settings?.schoolAddress || "Pune, Maharashtra"} · GSTIN: {settings?.schoolGstin || "DEMO"}</div>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ fontWeight: 800, fontSize: 15 }}>{printTarget.invoiceNumber}</div>
+                  <div style={{ fontSize: 11.5, color: "var(--fg-muted)" }}>Issued: {issuedLabel} IST</div>
+                  <div style={{ marginTop: 4 }}><StatusBadge value={printTarget.status} /></div>
+                </div>
               </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontWeight: 700, fontSize: 16 }}>{printTarget.invoiceNumber}</div>
-                <div style={{ fontSize: 12, color: "var(--fg-muted)" }}>Issued: {formatDate(printTarget.issueDate)}</div>
-                <div style={{ marginTop: 4 }}><StatusBadge value={printTarget.status} /></div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 14, padding: 12, borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: 13 }}>
+                <div>
+                  <div style={{ fontSize: 11, color: "var(--fg-muted)" }}>TOTAL BILL</div>
+                  <div style={{ fontWeight: 800, fontSize: 16 }}>{formatINR(printTarget.totalPaise)}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: "var(--fg-muted)" }}>PAID SO FAR</div>
+                  <div style={{ fontWeight: 800, fontSize: 16, color: "var(--fg-ok)" }}>{formatINR(printTarget.paidPaise)}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: "var(--fg-muted)" }}>REMAINING DUE</div>
+                  <div style={{ fontWeight: 800, fontSize: 16, color: printTarget.duePaise > 0 ? "var(--fg-bad)" : "var(--fg-ok)" }}>{formatINR(printTarget.duePaise)}</div>
+                </div>
               </div>
-            </div>
 
-            <div style={{ marginBottom: 14, fontSize: 13 }}>
-              <strong>Billed To:</strong> {printTarget.learnerName} ({printTarget.learnerId})
-            </div>
+              <div style={{ marginBottom: 12, fontSize: 13 }}>
+                <strong>Billed To:</strong> {printTarget.learnerName || printTarget.learnerId} ({printTarget.learnerId})
+              </div>
 
-            <table className="fg-table" style={{ marginBottom: 14 }}>
-              <thead>
-                <tr><th>Description</th><th>Category</th><th className="num">Qty</th><th className="num">Amount</th></tr>
-              </thead>
-              <tbody>
-                {printTarget.items.map((it) => (
-                  <tr key={it.id}>
-                    <td>{it.description}</td>
-                    <td>{it.isGovtFee ? "Govt Pass-Through" : formatLabel(it.category)}</td>
-                    <td className="num">{it.quantity}</td>
-                    <td className="num">{formatINR(it.amountPaise)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              <table className="fg-table" style={{ marginBottom: 14 }}>
+                <thead>
+                  <tr><th>Description</th><th>Category</th><th className="num">Qty</th><th className="num">Amount</th></tr>
+                </thead>
+                <tbody>
+                  {printTarget.items.map((it) => (
+                    <tr key={it.id}>
+                      <td>{it.description}</td>
+                      <td>{it.isGovtFee ? "Govt Pass-Through" : formatLabel(it.category)}</td>
+                      <td className="num">{it.quantity}</td>
+                      <td className="num">{formatINR(it.amountPaise)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
 
-            <div style={{ maxWidth: 280, marginLeft: "auto", fontSize: 13 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span>School Charges</span><span>{formatINR(printTarget.subtotalPaise)}</span></div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span>GST ({printTarget.gstRateBps / 100}% {printTarget.gstInclusive ? "incl." : "excl."})</span><span>{formatINR(printTarget.gstPaise)}</span></div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", color: "var(--fg-info)" }}><span>Government Fees</span><span>{formatINR(printTarget.govtFeePaise)}</span></div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderTop: "1px solid #111827", fontWeight: 700, fontSize: 15 }}><span>Total</span><span>{formatINR(printTarget.totalPaise)}</span></div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", color: "var(--fg-ok)" }}><span>Paid</span><span>{formatINR(printTarget.paidPaise)}</span></div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", fontWeight: 700, color: printTarget.duePaise > 0 ? "var(--fg-bad)" : "var(--fg-ok)" }}><span>Balance Due</span><span>{formatINR(printTarget.duePaise)}</span></div>
-            </div>
+              <div style={{ maxWidth: 290, marginLeft: "auto", fontSize: 12.5 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span>School Charges</span><span>{formatINR(printTarget.subtotalPaise - printTarget.discountPaise)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span>GST ({gstPct}% {printTarget.gstInclusive ? "incl." : "excl."})</span><span>{formatINR(printTarget.gstPaise)}</span></div>
+                {printTarget.govtFeePaise > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", color: "var(--fg-info)" }}><span>Government Fees</span><span>{formatINR(printTarget.govtFeePaise)}</span></div>}
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderTop: "1px solid #0f1b30", fontWeight: 800, fontSize: 14 }}><span>Total Bill</span><span>{formatINR(printTarget.totalPaise)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "2px 0", color: "var(--fg-ok)", fontWeight: 700 }}><span>Amount Paid</span><span>{formatINR(printTarget.paidPaise)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "2px 0", fontWeight: 700, color: printTarget.duePaise > 0 ? "var(--fg-bad)" : "var(--fg-ok)" }}><span>Remaining Balance</span><span>{formatINR(printTarget.duePaise)}</span></div>
+              </div>
 
-            {printTarget.payments.length > 0 && (
               <div style={{ marginTop: 18 }}>
-                <div style={{ fontWeight: 650, fontSize: 12.5, marginBottom: 6 }}>Payment Receipts</div>
-                {printTarget.payments.map((p) => (
-                  <div key={p.id} style={{ fontSize: 12, color: "var(--fg-muted)", display: "flex", justifyContent: "space-between", padding: "2px 0" }}>
-                    <span>{p.receiptNumber} · {formatDate(p.receivedAt)} · {p.method.toUpperCase()} {p.reference ? `(${p.reference})` : ""}</span>
-                    <span>{formatINR(p.amountPaise)}</span>
-                  </div>
-                ))}
+                <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6 }}>Payment History ({printTarget.payments.length})</div>
+                {printTarget.payments.length === 0 ? (
+                  <div style={{ fontSize: 12, color: "var(--fg-muted)" }}>No payments recorded yet.</div>
+                ) : (
+                  <table className="fg-table">
+                    <thead><tr><th>Receipt #</th><th>Date &amp; Time (IST)</th><th>Method</th><th>Reference</th><th className="num">Amount</th></tr></thead>
+                    <tbody>
+                      {printTarget.payments.map((p) => (
+                        <tr key={p.id}>
+                          <td style={{ fontWeight: 600 }}>{p.receiptNumber}</td>
+                          <td>{formatDateTimeIst(p.receivedAt)}</td>
+                          <td>{p.method === "razorpay" ? "Razorpay (Test Mode)" : p.method.toUpperCase()}</td>
+                          <td style={{ fontSize: 11.5, color: "var(--fg-muted)" }}>{p.reference || "—"}</td>
+                          <td className="num" style={{ fontWeight: 700, color: "var(--fg-ok)" }}>{formatINR(p.amountPaise)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </div>
-            )}
-          </div>
-          <div className="fg-modal-foot fg-no-print">
-            <button className="fg-btn" onClick={() => setPrintTarget(null)}>Close</button>
-            <button className="fg-btn fg-btn-primary" onClick={() => window.print()}><Printer size={14} /> Print Invoice</button>
-          </div>
-        </Modal>
-      )}
+            </div>
+            <div className="fg-modal-foot fg-no-print">
+              <button className="fg-btn" onClick={() => setPrintTarget(null)}>Close</button>
+              <button className="fg-btn fg-btn-primary" onClick={handleStandalonePrint}><Printer size={14} /> Print / Save PDF</button>
+            </div>
+          </Modal>
+        );
+      })()}
     </div>
   );
 }
