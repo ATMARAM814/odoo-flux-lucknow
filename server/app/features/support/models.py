@@ -252,6 +252,23 @@ class LearnerReview(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+# 13. Scheduled Mock Tests (links office staff scheduling -> learner test taking)
+class ScheduledMockTest(Base):
+    __tablename__ = "support_scheduled_tests"
+
+    id = Column(String(64), primary_key=True, index=True)
+    learner_id = Column(String(64), nullable=False, index=True)
+    learner_name = Column(String(128), nullable=False)
+    test_type = Column(String(32), nullable=False, default="mcq")  # theory | mcq | road_signs
+    scheduled_date = Column(Date, nullable=False, index=True)
+    status = Column(String(32), nullable=False, default="scheduled", index=True)  # scheduled | completed | cancelled
+    attempt_id = Column(String(64), nullable=True)
+    score_percent = Column(Integer, nullable=True)
+    notes = Column(Text, nullable=True)
+    scheduled_by = Column(String(128), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 # Config table for school rules (e.g., theory readiness threshold)
 class SupportSetting(Base):
     __tablename__ = "support_settings"

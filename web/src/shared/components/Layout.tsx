@@ -119,8 +119,8 @@ export function Layout({
       items: [
         { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
         { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['staff'] },
-        { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'parent'] },
+        { to: '/support/mock-test', label: 'Mock Tests & Readiness', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['instructor', 'parent'] },
         { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
       ],
     },

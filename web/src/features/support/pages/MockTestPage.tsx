@@ -1,10 +1,21 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
+import { BookOpen, CalendarClock, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import { apiRequest } from '../../../shared/api';
 import { useAuth } from '../../../shared/auth';
-import { formatDateTime } from '../../../shared/types';
+import { formatDate, formatDateTime } from '../../../shared/types';
 import { Badge, Button, Card, ErrorBanner, LoadingState, PageHeader, StatCard } from '../../../shared/components/ui';
 import { useToast } from '../../../shared/components/Toast';
+
+interface ScheduledTest {
+  id: string;
+  learnerId: string;
+  testType: 'theory' | 'mcq' | 'road_signs';
+  testTypeLabel: string;
+  scheduledDate: string;
+  status: string;
+  scorePercent: number | null;
+  notes: string | null;
+}
 
 interface Question {
   id: string;
@@ -97,26 +108,40 @@ export function MockTestPage() {
   const learnerId = user?.learnerId || (user?.linkedLearnerIds?.[0] ?? 'L01');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [history, setHistory] = useState<AttemptHistory | null>(null);
+  const [scheduled, setScheduled] = useState<ScheduledTest[]>([]);
+  const [activeScheduled, setActiveScheduled] = useState<ScheduledTest | null>(null);
+  const [selectedTestType, setSelectedTestType] = useState<'mcq' | 'theory' | 'road_signs'>('mcq');
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = async () => {
+  const load = async (testTypeOverride?: 'mcq' | 'theory' | 'road_signs') => {
     setLoading(true);
     setError('');
+    const tType = testTypeOverride || selectedTestType;
     try {
-      const [qs, hist] = await Promise.all([
-        apiRequest<Question[]>('/support/mock-tests/questions'),
+      const [qs, hist, sched] = await Promise.all([
+        apiRequest<Question[]>(`/support/mock-tests/questions?testType=${tType}`),
         apiRequest<AttemptHistory>(`/support/mock-tests/attempts/${learnerId}`),
+        apiRequest<ScheduledTest[]>(`/support/mock-tests/scheduled?learnerId=${learnerId}`),
       ]);
       setQuestions(qs);
       setHistory(hist);
+      setScheduled(sched);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load mock test');
     } finally {
       setLoading(false);
     }
+  };
+
+  const startScheduledTest = async (t: ScheduledTest) => {
+    setActiveScheduled(t);
+    setSelectedTestType(t.testType);
+    setResult(null);
+    setAnswers({});
+    await load(t.testType);
   };
 
   useEffect(() => {
@@ -131,11 +156,17 @@ export function MockTestPage() {
     try {
       const res = await apiRequest<SubmitResult>('/support/mock-tests/submit', {
         method: 'POST',
-        body: JSON.stringify({ learnerId, answers }),
+        body: JSON.stringify({
+          learnerId,
+          answers,
+          scheduledTestId: activeScheduled?.id || null,
+          testType: activeScheduled?.testType || selectedTestType,
+        }),
       });
       setResult(res);
+      setActiveScheduled(null);
       toast.push(`Score: ${res.scorePercent}% (${res.correctCount}/${res.totalQuestions})`, res.passedThreshold ? 'success' : 'info');
-      load();
+      load(selectedTestType);
     } catch (e) {
       toast.push(e instanceof Error ? e.message : 'Submission failed', 'error');
     }
@@ -156,7 +187,34 @@ export function MockTestPage() {
         </div>
       )}
 
-      {error && <div className="mb-4"><ErrorBanner message={error} onRetry={load} /></div>}
+      {scheduled.some((s) => s.status === 'scheduled') && (
+        <Card className="p-4 mb-5 border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 space-y-2.5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-teal-800 dark:text-teal-300 flex items-center gap-1.5">
+            <CalendarClock className="h-4 w-4" /> Scheduled Tests Assigned to You
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {scheduled.filter((s) => s.status === 'scheduled').map((s) => (
+              <div
+                key={s.id}
+                className={`flex items-center justify-between gap-3 rounded-lg border bg-white dark:bg-navy-900 p-3 ${
+                  activeScheduled?.id === s.id ? 'border-teal-600 ring-1 ring-teal-500' : 'border-slate-200 dark:border-navy-700'
+                }`}
+              >
+                <div className="text-xs">
+                  <p className="font-semibold text-navy-900 dark:text-white">{s.testTypeLabel}</p>
+                  <p className="text-slate-500 tabular-nums">Due: {formatDate(s.scheduledDate)}</p>
+                  {s.notes && <p className="text-slate-500 mt-0.5">{s.notes}</p>}
+                </div>
+                <Button size="sm" onClick={() => startScheduledTest(s)}>
+                  {activeScheduled?.id === s.id ? 'Loaded' : 'Start Test'}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {error && <div className="mb-4"><ErrorBanner message={error} onRetry={() => load()} /></div>}
       {loading ? (
         <LoadingState />
       ) : result ? (

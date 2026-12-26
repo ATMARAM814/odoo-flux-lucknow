@@ -33,6 +33,7 @@ const FinesPage = lazy(() => import('./features/support/pages/FinesPage').then((
 const LicencesPage = lazy(() => import('./features/support/pages/LicencesPage').then((m) => ({ default: m.LicencesPage })));
 const RtoTestsPage = lazy(() => import('./features/support/pages/RtoTestsPage').then((m) => ({ default: m.RtoTestsPage })));
 const MockTestPage = lazy(() => import('./features/support/pages/MockTestPage').then((m) => ({ default: m.MockTestPage })));
+const MockTestManagerPage = lazy(() => import('./features/support/pages/MockTestManagerPage').then((m) => ({ default: m.MockTestManagerPage })));
 const ReadinessPage = lazy(() => import('./features/support/pages/ReadinessPage').then((m) => ({ default: m.ReadinessPage })));
 const NotificationsPage = lazy(() => import('./features/support/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
 
@@ -142,9 +143,18 @@ export default function App() {
           />
           <Route
             path="/support/mock-test"
-            element={user.role === 'parent' ? <Navigate to="/operations/parent" replace /> : <MockTestPage />}
+            element={
+              user.role === 'parent'
+                ? <Navigate to="/operations/parent" replace />
+                : user.role === 'staff' || user.role === 'admin'
+                ? <MockTestManagerPage />
+                : <MockTestPage />
+            }
           />
-          <Route path="/support/readiness" element={<ReadinessPage />} />
+          <Route
+            path="/support/readiness"
+            element={user.role === 'staff' || user.role === 'admin' ? <Navigate to="/support/mock-test" replace /> : <ReadinessPage />}
+          />
           <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
 
           {/* Office — block learners from office/admin views */}

@@ -1,18 +1,36 @@
 import json
 import uuid
 from collections import defaultdict
+from datetime import date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.schemas import CamelModel
-from app.core.security import CurrentUser, can_access_learner, get_current_user
-from app.features.support.models import MockAttempt, MockQuestion, SupportSetting
+from app.core.security import CurrentUser, can_access_learner, get_current_user, require_roles
+from app.features.support.models import MockAttempt, MockQuestion, ScheduledMockTest, SupportSetting
+from app.features.support.services.alerts_helper import IST, cancel_notification_by_key, upsert_notification
 
 router = APIRouter(tags=["support:mock-tests"])
+
+TestType = Literal["theory", "mcq", "road_signs"]
+
+TEST_TYPE_CATEGORIES: dict[str, list[str]] = {
+    "theory": ["traffic_rules", "safety", "right_of_way"],
+    "road_signs": ["road_signs"],
+    "mcq": ["road_signs", "traffic_rules", "safety", "right_of_way"],
+}
+
+TEST_TYPE_LABELS: dict[str, str] = {
+    "theory": "Theory (Rules & Safety)",
+    "mcq": "Full MCQ Practice",
+    "road_signs": "Road Signs",
+}
 
 
 def get_readiness_threshold(db: Session) -> int:
@@ -25,20 +43,54 @@ def get_readiness_threshold(db: Session) -> int:
     return settings.theory_readiness_threshold_percent
 
 
+def _filter_questions_for_type(db: Session, category: str | None = None, test_type: str | None = None) -> list[MockQuestion]:
+    q = db.query(MockQuestion).filter(MockQuestion.is_active == True)  # noqa: E712
+    if category:
+        q = q.filter(MockQuestion.category == category)
+    elif test_type and test_type in TEST_TYPE_CATEGORIES:
+        q = q.filter(MockQuestion.category.in_(TEST_TYPE_CATEGORIES[test_type]))
+    return q.order_by(MockQuestion.id).all()
+
+
+def _serialize_scheduled(row: ScheduledMockTest) -> dict:
+    return {
+        "id": row.id,
+        "learnerId": row.learner_id,
+        "learnerName": row.learner_name,
+        "testType": row.test_type,
+        "testTypeLabel": TEST_TYPE_LABELS.get(row.test_type, row.test_type.upper()),
+        "scheduledDate": row.scheduled_date.isoformat(),
+        "status": row.status,
+        "attemptId": row.attempt_id,
+        "scorePercent": row.score_percent,
+        "notes": row.notes,
+        "scheduledBy": row.scheduled_by,
+        "createdAt": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
 class MockSubmitRequest(CamelModel):
     learner_id: str | None = None
     answers: dict[str, int]  # questionId -> chosen option index
+    scheduled_test_id: str | None = None
+    test_type: str | None = None
+
+
+class ScheduleTestRequest(CamelModel):
+    learner_id: str
+    test_type: TestType = "mcq"
+    scheduled_date: date
+    notes: str | None = None
 
 
 @router.get("/mock-tests/questions")
 def list_questions(
     category: str | None = Query(default=None),
+    test_type: str | None = Query(default=None, alias="testType"),
     db: Session = Depends(get_db),
     _user: CurrentUser = Depends(get_current_user),
 ):
-    q = db.query(MockQuestion).filter(MockQuestion.is_active == True)  # noqa: E712
-    if category:
-        q = q.filter(MockQuestion.category == category)
+    rows = _filter_questions_for_type(db, category=category, test_type=test_type)
     return [
         {
             "id": item.id,
@@ -47,8 +99,155 @@ def list_questions(
             "signCode": item.sign_code,
             "options": json.loads(item.options_json),
         }
-        for item in q.order_by(MockQuestion.id).all()
+        for item in rows
     ]
+
+
+@router.get("/mock-tests/scheduled-overview")
+def get_scheduled_overview(
+    db: Session = Depends(get_db),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+):
+    """Unified Mock Tests & Theory Readiness view: lists ALL real learners from Supabase."""
+    threshold = get_readiness_threshold(db)
+
+    # All real learners from office_learners
+    learner_rows = db.execute(
+        text("SELECT id, name, phone, email, document_status FROM office_learners ORDER BY id")
+    ).mappings().all()
+
+    # All attempts grouped by learner
+    attempts = db.query(MockAttempt).order_by(MockAttempt.created_at.desc()).all()
+    att_by_learner: dict[str, list[MockAttempt]] = defaultdict(list)
+    for a in attempts:
+        att_by_learner[a.learner_id].append(a)
+
+    # All scheduled tests grouped by learner
+    sched_rows = db.query(ScheduledMockTest).order_by(ScheduledMockTest.scheduled_date.desc(), ScheduledMockTest.created_at.desc()).all()
+    sched_by_learner: dict[str, list[ScheduledMockTest]] = defaultdict(list)
+    for s in sched_rows:
+        sched_by_learner[s.learner_id].append(s)
+
+    learners_out = []
+    ready_count = 0
+    for l in learner_rows:
+        lid = l["id"]
+        la = att_by_learner[lid]
+        ls = sched_by_learner[lid]
+        best = max((r.score_percent for r in la), default=0)
+        latest = la[0].score_percent if la else 0
+        is_ready = bool(la) and best >= threshold
+        if is_ready:
+            ready_count += 1
+        active_sched = next((s for s in ls if s.status == "scheduled"), None)
+        learners_out.append(
+            {
+                "learnerId": lid,
+                "name": l["name"] or lid,
+                "phone": l["phone"],
+                "email": l["email"],
+                "documentStatus": l["document_status"],
+                "totalAttempts": len(la),
+                "latestScorePercent": latest,
+                "bestScorePercent": best,
+                "readinessStatus": "ready" if is_ready else ("needs_prep" if la else "not_attempted"),
+                "activeScheduledTest": _serialize_scheduled(active_sched) if active_sched else None,
+                "scheduledHistory": [_serialize_scheduled(s) for s in ls[:5]],
+            }
+        )
+
+    return {
+        "thresholdPercent": threshold,
+        "summary": {
+            "totalLearners": len(learners_out),
+            "readyForTheory": ready_count,
+            "scheduledCount": sum(1 for s in sched_rows if s.status == "scheduled"),
+            "completedCount": sum(1 for s in sched_rows if s.status == "completed"),
+        },
+        "learners": learners_out,
+    }
+
+
+@router.get("/mock-tests/scheduled")
+def list_scheduled_tests(
+    learner_id: str | None = Query(default=None, alias="learnerId"),
+    status: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    q = db.query(ScheduledMockTest)
+    if user.role == "learner":
+        target = user.learner_id or ""
+        q = q.filter(ScheduledMockTest.learner_id == target)
+    elif learner_id:
+        if not can_access_learner(user, learner_id):
+            raise AppError(403, "FORBIDDEN", "Not allowed to view scheduled tests for this learner")
+        q = q.filter(ScheduledMockTest.learner_id == learner_id)
+
+    if status:
+        q = q.filter(ScheduledMockTest.status == status)
+    return [_serialize_scheduled(r) for r in q.order_by(ScheduledMockTest.scheduled_date.desc(), ScheduledMockTest.created_at.desc()).all()]
+
+
+@router.post("/mock-tests/scheduled", status_code=201)
+def schedule_mock_test(
+    payload: ScheduleTestRequest,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_roles("admin", "staff")),
+):
+    if payload.scheduled_date < date.today():
+        raise AppError(422, "INVALID_DATE", "Scheduled test date cannot be in the past")
+
+    row = db.execute(
+        text("SELECT id, name FROM office_learners WHERE id = :lid"),
+        {"lid": payload.learner_id},
+    ).mappings().first()
+    if not row:
+        raise AppError(404, "LEARNER_NOT_FOUND", f"Learner '{payload.learner_id}' not found")
+
+    rec = ScheduledMockTest(
+        id=f"STST-{uuid.uuid4().hex[:8].upper()}",
+        learner_id=row["id"],
+        learner_name=row["name"] or row["id"],
+        test_type=payload.test_type,
+        scheduled_date=payload.scheduled_date,
+        status="scheduled",
+        notes=payload.notes.strip() if payload.notes else None,
+        scheduled_by=user.name,
+    )
+    db.add(rec)
+    db.flush()
+
+    upsert_notification(
+        db,
+        dedupe_key=f"scheduled-mock:{rec.id}",
+        notification_type="mock_test",
+        title=f"{TEST_TYPE_LABELS.get(rec.test_type, rec.test_type)} Scheduled",
+        message=f"Office staff scheduled a {TEST_TYPE_LABELS.get(rec.test_type, rec.test_type)} test for you on {rec.scheduled_date.isoformat()}. Open Mock Tests to attempt it.",
+        learner_id=rec.learner_id,
+        recipient_role="learner",
+        source_id=rec.id,
+        due_at=datetime.now(IST),
+    )
+
+    db.commit()
+    db.refresh(rec)
+    return _serialize_scheduled(rec)
+
+
+@router.delete("/mock-tests/scheduled/{test_id}")
+def cancel_scheduled_test(
+    test_id: str,
+    db: Session = Depends(get_db),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+):
+    rec = db.query(ScheduledMockTest).filter(ScheduledMockTest.id == test_id).first()
+    if not rec:
+        raise AppError(404, "SCHEDULED_TEST_NOT_FOUND", f"Scheduled test '{test_id}' not found")
+    cancel_notification_by_key(db, f"scheduled-mock:{rec.id}")
+    db.delete(rec)
+    db.commit()
+    return {"deleted": True, "id": test_id}
 
 
 @router.post("/mock-tests/submit", status_code=201)
@@ -63,9 +262,16 @@ def submit_mock_test(
     if not can_access_learner(user, learner_id) or user.role == "parent":
         raise AppError(403, "FORBIDDEN", "Not allowed to submit a mock test for this learner")
 
-    questions = db.query(MockQuestion).filter(MockQuestion.is_active == True).order_by(MockQuestion.id).all()  # noqa: E712
+    scheduled_rec: ScheduledMockTest | None = None
+    effective_test_type = payload.test_type
+    if payload.scheduled_test_id:
+        scheduled_rec = db.query(ScheduledMockTest).filter(ScheduledMockTest.id == payload.scheduled_test_id).first()
+        if scheduled_rec:
+            effective_test_type = scheduled_rec.test_type
+
+    questions = _filter_questions_for_type(db, test_type=effective_test_type)
     if not questions:
-        raise AppError(404, "NO_QUESTIONS", "Question bank is empty")
+        raise AppError(404, "NO_QUESTIONS", "Question bank is empty for this test type")
 
     threshold = get_readiness_threshold(db)
     correct_count = 0
@@ -113,12 +319,22 @@ def submit_mock_test(
         answers_json=json.dumps(payload.answers),
     )
     db.add(attempt)
+    db.flush()
+
+    if scheduled_rec and scheduled_rec.status == "scheduled":
+        scheduled_rec.status = "completed"
+        scheduled_rec.attempt_id = attempt.id
+        scheduled_rec.score_percent = score_pct
+        cancel_notification_by_key(db, f"scheduled-mock:{scheduled_rec.id}")
+
     db.commit()
     db.refresh(attempt)
 
     return {
         "id": attempt.id,
         "learnerId": attempt.learner_id,
+        "scheduledTestId": scheduled_rec.id if scheduled_rec else None,
+        "testType": effective_test_type or "mcq",
         "totalQuestions": total,
         "correctCount": correct_count,
         "incorrectCount": total - correct_count,
