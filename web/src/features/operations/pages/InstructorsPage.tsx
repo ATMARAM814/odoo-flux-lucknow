@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { CalendarOff, Car, Clock, Phone, Plus, UserCheck, UserPlus } from 'lucide-react'
+import { CalendarOff, Car, CheckCircle2, Clock, Phone, Plus, UserCheck, UserPlus } from 'lucide-react'
 import { apiRequest } from '../../../shared/api'
 import { opsApi } from '../api'
 import type { Instructor } from '../types'
@@ -18,6 +18,7 @@ export const InstructorsPage: React.FC = () => {
   const [leaveTarget, setLeaveTarget] = useState<Instructor | null>(null)
   const [leaveType, setLeaveType] = useState<'sick' | 'planned'>('sick')
   const [leaveReason, setLeaveReason] = useState('Called in sick')
+  const [endingLeaveId, setEndingLeaveId] = useState<string | null>(null)
   const [accountTarget, setAccountTarget] = useState<Instructor | null>(null)
   const [accountEmail, setAccountEmail] = useState('')
   const [accountPassword, setAccountPassword] = useState('')
@@ -174,6 +175,23 @@ export const InstructorsPage: React.FC = () => {
     }
   }
 
+  const handleEndLeave = async (ins: Instructor) => {
+    const active = ins.activeLeaves[0]
+    if (!active) return
+    setEndingLeaveId(active.id)
+    setError(null)
+    setNotice(null)
+    try {
+      await opsApi.endLeave(ins.id, active.id)
+      setNotice(`Ended leave for ${ins.name}. Status restored to Active.`)
+      await load()
+    } catch (err: any) {
+      setError(err.message || 'Failed to end leave')
+    } finally {
+      setEndingLeaveId(null)
+    }
+  }
+
   const canManage = user?.role === 'admin' || user?.role === 'staff'
 
   return (
@@ -287,10 +305,22 @@ export const InstructorsPage: React.FC = () => {
                       <UserPlus className="h-3.5 w-3.5" />
                       Create Account
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => setLeaveTarget(ins)}>
-                      <CalendarOff className="h-3.5 w-3.5" />
-                      Mark Leave &amp; Auto-Reassign
-                    </Button>
+                    {onLeave ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={endingLeaveId === ins.activeLeaves[0].id}
+                        onClick={() => handleEndLeave(ins)}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {endingLeaveId === ins.activeLeaves[0].id ? 'Ending...' : 'End Leave'}
+                      </Button>
+                    ) : (
+                      <Button variant="secondary" size="sm" onClick={() => setLeaveTarget(ins)}>
+                        <CalendarOff className="h-3.5 w-3.5" />
+                        Mark Leave &amp; Auto-Reassign
+                      </Button>
+                    )}
                   </div>
                 )}
               </Card>

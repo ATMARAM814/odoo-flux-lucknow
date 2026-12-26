@@ -457,6 +457,40 @@ def list_instructor_leaves(
     ]
 
 
+@router.delete("/instructors/{instructor_id}/leaves/{leave_id}")
+@router.post("/instructors/{instructor_id}/leaves/{leave_id}/end")
+def end_instructor_leave(
+    instructor_id: str,
+    leave_id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    require_roles(user, {"admin", "staff", "instructor"})
+    if user.role == "instructor" and user.instructorId != instructor_id:
+        raise AppError(403, "FORBIDDEN", "Instructors can only end their own leave")
+    ins = db.get(Instructor, instructor_id)
+    if not ins:
+        raise AppError(404, "INSTRUCTOR_NOT_FOUND", f"Instructor '{instructor_id}' not found")
+    lv = (
+        db.query(InstructorLeave)
+        .filter(InstructorLeave.id == leave_id, InstructorLeave.instructor_id == instructor_id)
+        .first()
+    )
+    if not lv:
+        raise AppError(404, "LEAVE_NOT_FOUND", f"Leave '{leave_id}' not found for instructor '{instructor_id}'")
+    lv.status = "ended"
+    db.flush()
+    remaining_approved = (
+        db.query(InstructorLeave)
+        .filter(InstructorLeave.instructor_id == instructor_id, InstructorLeave.status == "approved")
+        .count()
+    )
+    if remaining_approved == 0 and ins.status == "on_leave":
+        ins.status = "active"
+    db.commit()
+    return service.serialize_instructor(db, ins)
+
+
 # ---------- Module 2: Smart Scheduling Slots ----------
 
 @router.get("/slots")

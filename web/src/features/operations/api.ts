@@ -77,6 +77,11 @@ export const opsApi = {
       body: JSON.stringify(body),
     }),
 
+  endLeave: (instructorId: string, leaveId: string) =>
+    apiRequest<Instructor>(`/operations/instructors/${instructorId}/leaves/${encodeURIComponent(leaveId)}/end`, {
+      method: 'POST',
+    }),
+
   getSlots: (params: {
     date: string
     vehicleType: string
