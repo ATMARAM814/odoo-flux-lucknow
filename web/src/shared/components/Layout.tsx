@@ -63,10 +63,21 @@ export function Layout({
       ],
     },
     {
-      label: 'Peer Modules (Placeholders)',
+      label: 'Office & Billing (Atharv)',
       items: [
-        { to: '/office', label: 'Office & Billing (Atharv)', icon: <Building2 className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/operations', label: 'Operations (Rutraj)', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner'] },
+        { to: '/office', label: 'Office Dashboard & CRM', icon: <Building2 className="h-4 w-4" />, roles: ['admin', 'staff'] },
+      ],
+    },
+    {
+      label: 'Operations (Rutraj)',
+      items: [
+        { to: '/operations/calendar', label: 'Timetable & Bookings', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
+        { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/operations/my-lessons', label: 'My Lessons', icon: <BookOpen className="h-4 w-4" />, roles: ['learner', 'admin', 'staff'] },
+        { to: '/operations/instructor-log', label: 'Lesson Feedback Log', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['instructor', 'admin', 'staff'] },
+        { to: '/operations/parent', label: 'Parent Portal', icon: <FileCheck2 className="h-4 w-4" />, roles: ['parent', 'admin', 'staff'] },
+        { to: '/operations/disruptions', label: 'Disruptions Queue', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+        { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <ShieldAlert className="h-4 w-4" />, roles: ['admin', 'staff'] },
       ],
     },
   ];

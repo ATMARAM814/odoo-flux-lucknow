@@ -20,6 +20,7 @@ def test_health_and_auth_roles(client, auth_headers):
     assert bad.status_code == 401
     assert "code" in bad.json() and "message" in bad.json()
 
-    # Peer routers mounted
-    assert client.get("/api/v1/office/status").status_code == 200
+    # All 3 real module routers mounted
+    assert client.get("/api/v1/office/courses", headers=auth_headers("admin@firstgear.in")).status_code == 200
     assert client.get("/api/v1/operations/instructors").status_code in (200, 401)
+    assert client.get("/api/v1/support/vehicles", headers=auth_headers("admin@firstgear.in")).status_code == 200

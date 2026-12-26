@@ -31,6 +31,10 @@ async function req<T>(
   idempotencyKey?: string
 ): Promise<T> {
   const headers = new Headers(options.headers || {});
+  const sharedJwt = localStorage.getItem("firstgear_jwt");
+  if (sharedJwt && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${sharedJwt}`);
+  }
   headers.set("X-User-Id", currentUserId);
   if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
