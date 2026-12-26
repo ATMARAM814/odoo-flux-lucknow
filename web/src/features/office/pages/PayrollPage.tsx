@@ -32,6 +32,7 @@ interface InstructorPaymentRow {
 
 interface PayrollInstructorRow {
   instructorId: string;
+  displayId?: string;
   instructorName: string;
   hourlyRatePaise: number;
   completedLessonCount: number;
@@ -473,7 +474,7 @@ export function PayrollPage() {
               <thead>
                 <tr>
                   <th>ID</th>
-                  <th>Staff / Instructor</th>
+                  <th>Name</th>
                   <th className="num">Rate/Hr</th>
                   <th className="num">Lessons</th>
                   <th className="num">Min</th>
@@ -488,7 +489,7 @@ export function PayrollPage() {
               <tbody>
                 {report.instructors.map((row) => (
                   <tr key={row.instructorId}>
-                    <td style={{ fontWeight: 700 }}>{row.instructorId}</td>
+                    <td style={{ fontWeight: 700 }}>{row.displayId || row.instructorId}</td>
                     <td style={{ fontWeight: 600 }}>{row.instructorName}</td>
                     <td className="num">{formatINR(row.hourlyRatePaise)}</td>
                     <td className="num">{row.completedLessonCount}</td>

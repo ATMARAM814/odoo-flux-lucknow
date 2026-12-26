@@ -380,7 +380,8 @@ def get_payroll_summary(
             linked_inst_ids = {
                 u.instructor_id for u in real_accounts if u.role == "instructor" and u.instructor_id
             }
-            staff_users = [u for u in real_accounts if u.role == "staff"]
+            staff_users = sorted([u for u in real_accounts if u.role == "staff"], key=lambda x: (x.id != "U-STAFF", x.id))
+            staff_display_ids = {su.id: f"S{idx:02d}" for idx, su in enumerate(staff_users, start=1)}
 
         if linked_inst_ids or staff_users:
             instructors = [i for i in instructors if str(i["id"]) in linked_inst_ids]
@@ -398,6 +399,7 @@ def get_payroll_summary(
                     instructors.append(
                         {
                             "id": su.id,
+                            "displayId": staff_display_ids[su.id],
                             "name": su.name,
                             "phone": None,
                             "email": su.email,
@@ -472,6 +474,7 @@ def get_payroll_summary(
         rows.append(
             {
                 "instructorId": iid,
+                "displayId": str(ins.get("displayId") or iid),
                 "instructorName": name,
                 "hourlyRatePaise": int(ins.get("hourlyRatePaise", 0)),
                 "completedLessonCount": len(e_list),

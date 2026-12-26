@@ -449,6 +449,13 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
           {/* 3. STAFF & USERS — SEPARATE TABS UNDER ONE SIDEBAR OPTION */}
           {(tab === 'staff' || tab === 'users') && (() => {
             const staffList = users.filter((u) => (u.role === 'staff' || u.role === 'instructor') && u.id !== currentUser?.userId);
+            const officeStaffSorted = staffList
+              .filter((u) => u.role === 'staff')
+              .sort((a, b) => (a.id === 'U-STAFF' ? -1 : b.id === 'U-STAFF' ? 1 : a.id.localeCompare(b.id)));
+            const staffDisplayMap: Record<string, string> = {};
+            officeStaffSorted.forEach((su, idx) => {
+              staffDisplayMap[su.id] = `S${String(idx + 1).padStart(2, '0')}`;
+            });
             const userList = users.filter((u) => u.role === 'learner' || u.role === 'parent');
             return (
               <div className="space-y-4">
@@ -518,7 +525,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                                   ))}
                                 </select>
                               </td>
-                              <td className="px-4 py-3 text-xs text-slate-500">{u.instructorId || u.id}</td>
+                              <td className="px-4 py-3 text-xs text-slate-500">{u.instructorId || staffDisplayMap[u.id] || u.id}</td>
                               <td className="px-4 py-3 text-right">
                                 {u.id !== currentUser?.userId && (
                                   <Button size="sm" variant="ghost" onClick={() => handleDeleteUser(u)} title="Remove staff account">

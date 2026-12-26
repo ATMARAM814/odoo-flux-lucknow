@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -53,7 +53,10 @@ def _recipient_filter(user: CurrentUser):
         clauses.append(Notification.learner_id == user.learner_id)
     if user.linked_learner_ids:
         clauses.append(Notification.learner_id.in_(user.linked_learner_ids))
-    return or_(*clauses)
+    base = or_(*clauses)
+    if user.role == "admin":
+        return and_(base, Notification.notification_type != "mock_test")
+    return base
 
 
 @router.get("/alerts", response_model=list[AlertOut])
