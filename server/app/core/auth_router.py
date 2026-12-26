@@ -1,7 +1,35 @@
+import re
 import uuid
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
+def normalize_and_validate_email(raw: str) -> str:
+    """Normalize email (trim + lowercase) and reject malformed addresses independently of frontend."""
+    email = (raw or "").strip().lower()
+    if not email:
+        raise AppError(422, "EMAIL_REQUIRED", "Email address is required.")
+    if any(ch.isspace() for ch in email) or email.count("@") != 1:
+        raise AppError(422, "INVALID_EMAIL", "Please enter a valid email address.")
+    local, domain = email.split("@", 1)
+    if (
+        not local
+        or not domain
+        or len(local) > 64
+        or len(domain) > 255
+        or local.startswith(".")
+        or local.endswith(".")
+        or ".." in local
+        or domain.startswith(".")
+        or domain.endswith(".")
+        or ".." in domain
+        or not EMAIL_RE.match(email)
+    ):
+        raise AppError(422, "INVALID_EMAIL", "Please enter a valid email address.")
+    return email
 
 from app.core.database import get_db
 from app.core.errors import AppError
@@ -50,9 +78,12 @@ class DemoAccountInfo(CamelModel):
 
 @router.post("/login", response_model=LoginResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email.strip().lower()).first()
+    email = normalize_and_validate_email(payload.email)
+    if not payload.password:
+        raise AppError(422, "PASSWORD_REQUIRED", "Password is required.")
+    user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(payload.password, user.password_hash):
-        raise AppError(401, "INVALID_CREDENTIALS", "Invalid email or password")
+        raise AppError(401, "INVALID_CREDENTIALS", "Incorrect email or password.")
 
     token = create_access_token(user)
     return LoginResponse(
@@ -72,20 +103,18 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 @router.post("/register", response_model=LoginResponse, status_code=201)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     name = payload.name.strip()
-    email = payload.email.strip().lower()
+    email = normalize_and_validate_email(payload.email)
     role = payload.role.strip().lower()
 
     if len(name) < 2:
-        raise AppError(422, "INVALID_NAME", "Full name must be at least 2 characters")
-    if "@" not in email or "." not in email:
-        raise AppError(422, "INVALID_EMAIL", "Please enter a valid email address")
+        raise AppError(422, "INVALID_NAME", "Full name must be at least 2 characters.")
     if len(payload.password) < 6:
-        raise AppError(422, "WEAK_PASSWORD", "Password must be at least 6 characters")
+        raise AppError(422, "WEAK_PASSWORD", "Password must be at least 6 characters.")
     if role not in SELF_REGISTER_ROLES:
         raise AppError(403, "ROLE_NOT_ALLOWED", "Self-registration is available for Student and Parent accounts only.")
 
     if db.query(User).filter(User.email == email).first():
-        raise AppError(409, "EMAIL_EXISTS", "An account with this email already exists")
+        raise AppError(409, "EMAIL_EXISTS", "An account with this email already exists.")
 
     phone_clean = (payload.phone or "").strip()
     phone_digits = "".join(ch for ch in phone_clean if ch.isdigit())

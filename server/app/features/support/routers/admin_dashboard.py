@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Asia/Kolkata")
 
+from app.core.auth_router import normalize_and_validate_email
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.models import User
@@ -413,14 +414,16 @@ def create_admin_user(
     db: Session = Depends(get_db),
     _user: CurrentUser = Depends(require_roles("admin")),
 ):
-    email = payload.email.strip().lower()
+    email = normalize_and_validate_email(payload.email)
     role = payload.role.strip().lower()
+    if len(payload.name.strip()) < 2:
+        raise AppError(422, "INVALID_NAME", "Full name must be at least 2 characters.")
     if role not in STAFF_ROLES:
         raise AppError(422, "INVALID_ROLE", "Admin can create only Staff roles: admin, staff, instructor. Students & Parents sign up on the Login page.")
     if len(payload.password) < 6:
-        raise AppError(422, "WEAK_PASSWORD", "Password must be at least 6 characters")
+        raise AppError(422, "WEAK_PASSWORD", "Password must be at least 6 characters.")
     if db.query(User).filter(User.email == email).first():
-        raise AppError(409, "EMAIL_EXISTS", f"Account '{email}' already exists")
+        raise AppError(409, "EMAIL_EXISTS", f"Account '{email}' already exists.")
 
     u = User(
         id=f"U-{uuid.uuid4().hex[:8].upper()}",
