@@ -99,10 +99,10 @@ export default function App() {
         {/* Support & Fleet */}
         <Route path="/support/fleet" element={<FleetPage />} />
         <Route path="/support/documents" element={<DocumentsPage />} />
-        <Route path="/support/maintenance" element={<UnderDevelopmentPage />} />
-        <Route path="/support/fuel" element={<UnderDevelopmentPage />} />
-        <Route path="/support/breakdowns" element={<UnderDevelopmentPage />} />
-        <Route path="/support/fines" element={<UnderDevelopmentPage />} />
+        <Route path="/support/maintenance" element={<MaintenancePage />} />
+        <Route path="/support/fuel" element={<FuelPage />} />
+        <Route path="/support/breakdowns" element={<BreakdownsPage />} />
+        <Route path="/support/fines" element={<FinesPage />} />
         <Route path="/support/licences" element={<UnderDevelopmentPage />} />
         <Route path="/support/rto-tests" element={<UnderDevelopmentPage />} />
         <Route path="/support/mock-test" element={<UnderDevelopmentPage />} />
