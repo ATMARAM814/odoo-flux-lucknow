@@ -53,6 +53,7 @@ class InstructorCreateRequest(BaseModel):
     hourlyRatePaise: int = Field(default=20000, ge=0)
     status: Literal["active", "on_leave", "inactive"] = "active"
     bio: str | None = None
+    shifts: list[Literal["morning", "evening"]] = Field(default_factory=lambda: ["morning", "evening"])
 
 
 class InstructorUpdateRequest(BaseModel):

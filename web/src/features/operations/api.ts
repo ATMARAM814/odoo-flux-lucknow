@@ -28,6 +28,23 @@ export const opsApi = {
     return apiRequest<Instructor[]>(`/operations/instructors${suffix}`)
   },
 
+  createInstructor: (body: {
+    name: string
+    phone: string
+    email?: string | null
+    gender: 'male' | 'female' | 'other'
+    qualifications: string
+    experienceYears: number
+    vehicleTypes: ('car' | 'scooter')[]
+    hourlyRatePaise: number
+    bio?: string | null
+    shifts?: ('morning' | 'evening')[]
+  }) =>
+    apiRequest<Instructor>('/operations/instructors', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   updateInstructor: (
     instructorId: string,
     body: {

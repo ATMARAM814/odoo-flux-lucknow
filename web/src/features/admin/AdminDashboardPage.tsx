@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -33,6 +33,7 @@ import {
 import { apiRequest } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
 import { ROLE_LABELS, UserRole, formatDate, formatDateTime, formatPaise } from '../../shared/types';
+const InstructorsPage = lazy(() => import('../operations/pages/InstructorsPage').then((m) => ({ default: m.InstructorsPage })));
 import {
   Badge,
   Button,
@@ -139,7 +140,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [peopleSubTab, setPeopleSubTab] = useState<'staff' | 'users'>('staff');
+  const [peopleSubTab, setPeopleSubTab] = useState<'staff' | 'instructors' | 'users'>('staff');
 
   // Staff modal
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -464,6 +465,17 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                     </button>
                     <button
                       type="button"
+                      onClick={() => setPeopleSubTab('instructors')}
+                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                        peopleSubTab === 'instructors'
+                          ? 'bg-teal-600 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
+                      }`}
+                    >
+                      Instructors &amp; Shifts
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setPeopleSubTab('users')}
                       className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
                         peopleSubTab === 'users'
@@ -530,7 +542,14 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                 </div>
                 )}
 
-                {/* SECTION B: USERS (STUDENTS & PARENTS) */}
+                {/* SECTION B: INSTRUCTORS & SHIFTS */}
+                {peopleSubTab === 'instructors' && (
+                  <Suspense fallback={<LoadingState label="Loading instructors..." />}>
+                    <InstructorsPage />
+                  </Suspense>
+                )}
+
+                {/* SECTION C: USERS (STUDENTS & PARENTS) */}
                 {peopleSubTab === 'users' && (
                 <div className="space-y-2">
                   <p className="text-xs text-slate-500">Registered Student &amp; Parent accounts with linked relationships.</p>

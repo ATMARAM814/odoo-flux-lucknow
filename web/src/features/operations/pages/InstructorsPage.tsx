@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { CalendarOff, Car, Clock, Phone, UserCheck, UserPlus } from 'lucide-react'
+import { CalendarOff, Car, Clock, Phone, Plus, UserCheck, UserPlus } from 'lucide-react'
 import { apiRequest } from '../../../shared/api'
 import { opsApi } from '../api'
 import type { Instructor } from '../types'
@@ -22,6 +22,78 @@ export const InstructorsPage: React.FC = () => {
   const [accountEmail, setAccountEmail] = useState('')
   const [accountPassword, setAccountPassword] = useState('')
   const [creatingAccount, setCreatingAccount] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
+  const [addingInstructor, setAddingInstructor] = useState(false)
+  const [addForm, setAddForm] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    gender: 'male' as 'male' | 'female' | 'other',
+    qualifications: 'LMV-TR',
+    experienceYears: 2,
+    hourlyRateRupees: 200,
+    car: true,
+    scooter: false,
+    morning: true,
+    evening: true,
+    bio: '',
+  })
+
+  const submitAddInstructor = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const vehicleTypes: ('car' | 'scooter')[] = []
+    if (addForm.car) vehicleTypes.push('car')
+    if (addForm.scooter) vehicleTypes.push('scooter')
+    if (vehicleTypes.length === 0) {
+      setError('Select at least one vehicle qualification (Car or Scooter).')
+      return
+    }
+    const shifts: ('morning' | 'evening')[] = []
+    if (addForm.morning) shifts.push('morning')
+    if (addForm.evening) shifts.push('evening')
+    if (shifts.length === 0) {
+      setError('Select at least one shift (Morning or Evening).')
+      return
+    }
+    setAddingInstructor(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const created = await opsApi.createInstructor({
+        name: addForm.name.trim(),
+        phone: addForm.phone.trim(),
+        email: addForm.email.trim() || null,
+        gender: addForm.gender,
+        qualifications: addForm.qualifications.trim() || 'LMV-TR',
+        experienceYears: Number(addForm.experienceYears) || 0,
+        vehicleTypes,
+        hourlyRatePaise: Math.round((Number(addForm.hourlyRateRupees) || 0) * 100),
+        bio: addForm.bio.trim() || null,
+        shifts,
+      })
+      setNotice(`Added instructor ${created.name} (${created.id}).`)
+      setAddOpen(false)
+      setAddForm({
+        name: '',
+        phone: '',
+        email: '',
+        gender: 'male',
+        qualifications: 'LMV-TR',
+        experienceYears: 2,
+        hourlyRateRupees: 200,
+        car: true,
+        scooter: false,
+        morning: true,
+        evening: true,
+        bio: '',
+      })
+      await load()
+    } catch (err: any) {
+      setError(err.message || 'Failed to add instructor')
+    } finally {
+      setAddingInstructor(false)
+    }
+  }
 
   const openAccountModal = (ins: Instructor) => {
     setAccountTarget(ins)
@@ -110,10 +182,10 @@ export const InstructorsPage: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-navy-900 dark:text-white">Instructors, Shifts &amp; Leave</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            10 seeded trainers • Morning (06:00–13:00) &amp; Evening (13:00–20:00) shifts
+            {instructors.length} trainer{instructors.length === 1 ? '' : 's'} • Morning (06:00–13:00) &amp; Evening (13:00–20:00) shifts
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
@@ -132,6 +204,11 @@ export const InstructorsPage: React.FC = () => {
             <option value="female">Female Instructors</option>
             <option value="male">Male Instructors</option>
           </select>
+          {canManage && (
+            <Button onClick={() => setAddOpen(true)}>
+              <Plus className="h-4 w-4" /> Add Instructor
+            </Button>
+          )}
         </div>
       </div>
 
@@ -292,6 +369,136 @@ export const InstructorsPage: React.FC = () => {
                 <Button type="button" variant="secondary" onClick={() => setAccountTarget(null)}>Cancel</Button>
                 <Button type="submit" disabled={creatingAccount}>
                   {creatingAccount ? 'Creating...' : 'Create Account'}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {addOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="max-h-[90vh] w-full max-w-lg overflow-y-auto space-y-4">
+            <h3 className="text-base font-bold text-navy-900 dark:text-white">Add New Instructor</h3>
+            <form onSubmit={submitAddInstructor} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Full Name *</label>
+                  <input
+                    required
+                    value={addForm.name}
+                    onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
+                    placeholder="e.g. Vikram Kulkarni"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Mobile Number *</label>
+                  <input
+                    required
+                    value={addForm.phone}
+                    onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })}
+                    placeholder="e.g. 9810000111"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Email (optional)</label>
+                  <input
+                    type="email"
+                    value={addForm.email}
+                    onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
+                    placeholder="e.g. vikram@firstgear.in"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Gender</label>
+                  <select
+                    value={addForm.gender}
+                    onChange={(e) => setAddForm({ ...addForm, gender: e.target.value as 'male' | 'female' | 'other' })}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                  >
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Qualifications</label>
+                <input
+                  value={addForm.qualifications}
+                  onChange={(e) => setAddForm({ ...addForm, qualifications: e.target.value })}
+                  placeholder="e.g. LMV-TR, Defensive Driving"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Experience (Years)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={addForm.experienceYears}
+                    onChange={(e) => setAddForm({ ...addForm, experienceYears: Number(e.target.value) })}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Hourly Rate (₹/hr)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={addForm.hourlyRateRupees}
+                    onChange={(e) => setAddForm({ ...addForm, hourlyRateRupees: Number(e.target.value) })}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Vehicle Types</label>
+                  <div className="flex gap-4 pt-1 text-xs">
+                    <label className="inline-flex items-center gap-1.5">
+                      <input type="checkbox" checked={addForm.car} onChange={(e) => setAddForm({ ...addForm, car: e.target.checked })} />
+                      Car
+                    </label>
+                    <label className="inline-flex items-center gap-1.5">
+                      <input type="checkbox" checked={addForm.scooter} onChange={(e) => setAddForm({ ...addForm, scooter: e.target.checked })} />
+                      Scooter
+                    </label>
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Shifts</label>
+                  <div className="flex gap-4 pt-1 text-xs">
+                    <label className="inline-flex items-center gap-1.5">
+                      <input type="checkbox" checked={addForm.morning} onChange={(e) => setAddForm({ ...addForm, morning: e.target.checked })} />
+                      Morning
+                    </label>
+                    <label className="inline-flex items-center gap-1.5">
+                      <input type="checkbox" checked={addForm.evening} onChange={(e) => setAddForm({ ...addForm, evening: e.target.checked })} />
+                      Evening
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Bio / Notes (optional)</label>
+                <textarea
+                  rows={2}
+                  value={addForm.bio}
+                  onChange={(e) => setAddForm({ ...addForm, bio: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="secondary" onClick={() => setAddOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={addingInstructor}>
+                  {addingInstructor ? 'Adding...' : 'Add Instructor'}
                 </Button>
               </div>
             </form>

@@ -168,6 +168,26 @@ def create_instructor(
         bio=req.bio,
     )
     db.add(ins)
+    shift_defs = {
+        "morning": ("06:00", "13:00"),
+        "evening": ("13:00", "20:00"),
+    }
+    for st in dict.fromkeys(req.shifts or ["morning", "evening"]):
+        if st not in shift_defs:
+            continue
+        start_t, end_t = shift_defs[st]
+        for day in range(7):
+            db.add(
+                InstructorShift(
+                    id=f"SH-{iid}-{day}-{st}",
+                    instructor_id=iid,
+                    day_of_week=day,
+                    shift_type=st,
+                    start_time=start_t,
+                    end_time=end_t,
+                    is_active=True,
+                )
+            )
     db.commit()
     return service.serialize_instructor(db, ins)
 
