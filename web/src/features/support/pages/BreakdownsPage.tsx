@@ -48,6 +48,13 @@ export function BreakdownsPage() {
       .filter((b) => b.repairStatus !== 'repaired' && b.repairStatus !== 'closed')
       .map((b) => b.vehicleId.toUpperCase()),
   );
+  const reportableVehicles = vehicles.filter(
+    (v) =>
+      v.status !== 'breakdown' &&
+      v.status !== 'under_maintenance' &&
+      v.status !== 'inactive' &&
+      !activeBreakdownVehicleIds.has(v.id.toUpperCase()),
+  );
   const selectedVehicleId = form.vehicleId.trim().toUpperCase();
   const isBlockedForInstructor = user?.role === 'instructor' && activeBreakdownVehicleIds.has(selectedVehicleId);
 
@@ -80,7 +87,7 @@ export function BreakdownsPage() {
   }, []);
 
   const openReportModal = () => {
-    const firstVeh = vehicles.find((v) => v.status !== 'breakdown')?.id || vehicles[0]?.id || '';
+    const firstVeh = reportableVehicles[0]?.id || '';
     setForm({ vehicleId: firstVeh, location: '', description: '', severity: 'high' });
     setOpen(true);
   };
@@ -248,8 +255,10 @@ export function BreakdownsPage() {
                 onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
                 required
               >
-                <option value="">Select vehicle...</option>
-                {vehicles.map((v) => (
+                <option value="">
+                  {reportableVehicles.length === 0 ? 'No active vehicles available' : 'Select vehicle...'}
+                </option>
+                {reportableVehicles.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.id} · {v.manufacturer} {v.model} ({v.registrationNumber})
                   </option>

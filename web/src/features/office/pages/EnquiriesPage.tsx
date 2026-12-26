@@ -579,10 +579,10 @@ export function EnquiriesPage({ onOpenLearner }: Props) {
                     onChange={(e) => setTrialForm({ ...trialForm, vehicleId: e.target.value })}
                   >
                     {vehicles
-                      .filter((v) => v.vehicleType === trialTarget.preferredVehicleType)
+                      .filter((v) => v.vehicleType === trialTarget.preferredVehicleType && v.status === "available")
                       .map((v) => (
-                        <option key={v.id} value={v.id} disabled={v.status !== "available"}>
-                          {v.id} — {v.label} ({v.regNo}){v.status !== "available" ? ` [${v.status}]` : ""}
+                        <option key={v.id} value={v.id}>
+                          {v.id} — {v.label} ({v.regNo})
                         </option>
                       ))}
                   </select>

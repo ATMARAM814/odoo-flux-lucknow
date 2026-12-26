@@ -124,8 +124,13 @@ export function MaintenancePage() {
     [items],
   );
 
+  const sendableVehicles = useMemo(
+    () => vehicles.filter((v) => v.status === 'available' || v.status === 'breakdown'),
+    [vehicles],
+  );
+
   const openSendModal = () => {
-    const firstAvailable = vehicles.find((v) => v.status === 'available')?.id || vehicles[0]?.id || '';
+    const firstAvailable = sendableVehicles.find((v) => v.status === 'available')?.id || sendableVehicles[0]?.id || '';
     setSendForm({
       vehicleId: firstAvailable,
       maintenanceType: 'scheduled_service',
@@ -357,8 +362,10 @@ export function MaintenancePage() {
             onChange={(e) => setSendForm({ ...sendForm, vehicleId: e.target.value })}
             required
           >
-            <option value="">Choose a vehicle...</option>
-            {vehicles.map((v) => (
+            <option value="">
+              {sendableVehicles.length === 0 ? 'No vehicles eligible for maintenance' : 'Choose a vehicle...'}
+            </option>
+            {sendableVehicles.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.id} · {v.manufacturer} {v.model} ({v.registrationNumber}) — {v.status.replace('_', ' ')}
               </option>
