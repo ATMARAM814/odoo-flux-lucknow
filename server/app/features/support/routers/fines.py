@@ -54,6 +54,8 @@ class FineOut(CamelModel):
     actual_driver_name: str | None = None
     needs_manual_review: bool
     review_notes: str | None = None
+    reported_by_user_id: str | None = None
+    reported_by_name: str | None = None
     created_at: datetime | None = None
 
 
@@ -62,9 +64,12 @@ def list_fines(
     vehicle_id: str | None = Query(default=None, alias="vehicleId"),
     needs_review: bool | None = Query(default=None, alias="needsManualReview"),
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff", "instructor")),
+    user: CurrentUser = Depends(require_roles("admin", "staff", "instructor")),
 ):
     q = db.query(TrafficFine)
+    if user.role == "instructor":
+        # Instructors see ONLY their own reported fines
+        q = q.filter(TrafficFine.reported_by_user_id == user.user_id)
     if vehicle_id:
         q = q.filter(TrafficFine.vehicle_id == vehicle_id)
     if needs_review is not None:
@@ -76,7 +81,7 @@ def list_fines(
 def create_fine(
     payload: FineCreate,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("instructor")),
+    user: CurrentUser = Depends(require_roles("instructor")),
 ):
     if payload.amount_paise < 0:
         raise AppError(422, "INVALID_AMOUNT", "Fine amount cannot be negative")
@@ -116,6 +121,8 @@ def create_fine(
         actual_driver_name=lookup.get("actualDriverName"),
         needs_manual_review=needs_review,
         review_notes=payload.review_notes or lookup.get("reason"),
+        reported_by_user_id=user.user_id,
+        reported_by_name=f"{user.name} ({user.instructor_id})" if user.instructor_id else user.name,
     )
     db.add(fine)
     db.commit()
@@ -128,7 +135,7 @@ def update_fine(
     fine_id: str,
     payload: FineUpdate,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+    _user: CurrentUser = Depends(require_roles("admin")),
 ):
     fine = db.query(TrafficFine).filter(TrafficFine.id == fine_id).first()
     if not fine:

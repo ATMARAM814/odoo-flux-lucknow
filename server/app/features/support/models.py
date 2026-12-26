@@ -142,6 +142,8 @@ class TrafficFine(Base):
     actual_driver_name = Column(String(128), nullable=True)
     needs_manual_review = Column(Boolean, default=True, nullable=False)
     review_notes = Column(Text, nullable=True)
+    reported_by_user_id = Column(String(64), nullable=True, index=True)
+    reported_by_name = Column(String(128), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 

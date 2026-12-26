@@ -21,13 +21,15 @@ interface TrafficFine {
   matchedInstructorName: string | null;
   needsManualReview: boolean;
   reviewNotes: string | null;
+  reportedByUserId: string | null;
+  reportedByName: string | null;
 }
 
 export function FinesPage() {
   const { user } = useAuth();
   const toast = useToast();
   const canReport = user?.role === 'instructor';
-  const canManageStatus = user?.role === 'admin' || user?.role === 'staff';
+  const canManageStatus = user?.role === 'admin';
   const [fines, setFines] = useState<TrafficFine[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -105,8 +107,8 @@ export function FinesPage() {
         title="Traffic Fine Management"
         subtitle={
           canReport
-            ? 'Report traffic challans encountered during driving sessions'
-            : 'Traffic fines reported by instructors (synced in real time)'
+            ? 'Report traffic challans and track only your own submitted fines'
+            : 'All traffic fines reported by instructors (synced in real time)'
         }
         actions={canReport ? <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Report Fine</Button> : undefined}
       />
@@ -122,11 +124,14 @@ export function FinesPage() {
             <table className="w-full text-sm table-fixed">
               <thead className="bg-slate-50 dark:bg-navy-800/60 text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="w-[18%] px-4 py-3 text-left">Ref / Vehicle</th>
-                  <th className="w-[22%] px-4 py-3 text-left">Time &amp; Reason</th>
-                  <th className="w-[30%] px-4 py-3 text-left">Driver Lookup</th>
-                  <th className="w-[13%] px-4 py-3 text-right">Amount</th>
-                  <th className="w-[17%] px-4 py-3 text-center">Status</th>
+                  <th className={`${canReport ? 'w-[20%]' : 'w-[17%]'} px-4 py-3 text-left`}>Ref / Vehicle</th>
+                  <th className={`${canReport ? 'w-[24%]' : 'w-[19%]'} px-4 py-3 text-left`}>Date &amp; Reason</th>
+                  {!canReport && (
+                    <th className="w-[16%] px-4 py-3 text-left">Reported By</th>
+                  )}
+                  <th className={`${canReport ? 'w-[26%]' : 'w-[21%]'} px-4 py-3 text-left`}>Driver Lookup</th>
+                  <th className="w-[12%] px-4 py-3 text-right">Amount</th>
+                  <th className={`${canReport ? 'w-[18%]' : 'w-[15%]'} px-4 py-3 text-center`}>Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-navy-800">
@@ -140,6 +145,11 @@ export function FinesPage() {
                       <p className="font-medium">{f.reason}</p>
                       <p className="text-xs text-slate-500 tabular-nums">{formatDateTime(f.fineDatetime)}</p>
                     </td>
+                    {!canReport && (
+                      <td className="px-4 py-3 text-xs font-medium text-navy-900 dark:text-white">
+                        {f.reportedByName || '—'}
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-xs">
                       {f.driverLookupStatus === 'matched' ? (
                         <div>
