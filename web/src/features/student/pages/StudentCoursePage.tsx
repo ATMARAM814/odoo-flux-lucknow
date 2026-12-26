@@ -1,29 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, CalendarPlus, Check, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../../shared/auth';
-import { formatINR, formatShortDate, labelize, studentApi } from '../studentApi';
-import type { Enrollment } from '../../office/types';
+import { useLiveSync } from '../../../shared/useLiveSync';
+import { formatDateIst } from '../../../shared/dateUtils';
+import { formatINR, labelize, studentApi } from '../studentApi';
+import type { Enrollment, Invoice } from '../../office/types';
 import type { UsageSummary } from '../../operations/types';
 
 export function StudentCoursePage() {
   const { user } = useAuth();
   const learnerId = user?.learnerId || '';
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!learnerId) return;
-    setLoading(true);
-    Promise.allSettled([studentApi.getEnrollments(learnerId), studentApi.getUsage(learnerId)]).then(
-      ([e, u]) => {
-        if (e.status === 'fulfilled') setEnrollments(e.value);
-        if (u.status === 'fulfilled') setUsage(u.value);
-        setLoading(false);
-      },
-    );
+    Promise.allSettled([
+      studentApi.getEnrollments(learnerId),
+      studentApi.getUsage(learnerId),
+      studentApi.getInvoices(learnerId),
+    ]).then(([e, u, inv]) => {
+      if (e.status === 'fulfilled') setEnrollments(e.value);
+      if (u.status === 'fulfilled') setUsage(u.value);
+      if (inv.status === 'fulfilled') setInvoices(inv.value);
+      setLoading(false);
+    });
   }, [learnerId]);
+
+  useEffect(() => {
+    setLoading(true);
+    load();
+  }, [load]);
+
+  useLiveSync(load, { intervalMs: 30_000, matchPrefixes: ['/office/', '/operations/'] });
 
   if (loading) return <div className="py-12 text-center text-sm text-slate-500">Loading course details...</div>;
 
@@ -76,16 +88,32 @@ export function StudentCoursePage() {
                   </div>
                   <h2 className="mt-1.5 text-2xl font-bold text-navy-900 dark:text-white">{enr.courseName}</h2>
                   <p className="text-xs text-slate-500">
-                    Enrollment {enr.id} · Joined {formatShortDate(enr.enrolledOn)} · Plan: {labelize(enr.paymentPlan)}
+                    Enrollment {enr.id} · Joined {formatDateIst(enr.createdAt || enr.enrolledOn)} · Plan: {labelize(enr.paymentPlan)}
                   </p>
                 </div>
-                <div className="sm:text-right">
-                  <p className="text-xs text-slate-500">Enrolled Snapshot Price</p>
-                  <p className="text-2xl font-bold tabular-nums text-navy-900 dark:text-white">
-                    {formatINR(enr.pricePaise)}
-                  </p>
-                  <p className="text-[11px] text-slate-500">Extra lesson: {formatINR(enr.extraPricePaise)}</p>
-                </div>
+                {(() => {
+                  const inv = invoices.find((i) => i.enrollmentId === enr.id && i.status !== 'void');
+                  const totalPaise = inv ? inv.totalPaise : enr.pricePaise;
+                  const basePaise = inv ? inv.subtotalPaise - inv.discountPaise : enr.pricePaise;
+                  const gstPct = inv ? (inv.gstRateBps / 100).toFixed(inv.gstRateBps % 100 === 0 ? 0 : 2) : null;
+                  return (
+                    <div className="sm:text-right">
+                      <p className="text-xs text-slate-500">
+                        {inv ? 'Total Course Price (Incl. GST)' : 'Enrolled Snapshot Price'}
+                      </p>
+                      <p className="text-2xl font-bold tabular-nums text-navy-900 dark:text-white">
+                        {formatINR(totalPaise)}
+                      </p>
+                      {inv && (
+                        <p className="text-[11px] text-slate-500 tabular-nums">
+                          Base {formatINR(basePaise)} + GST {gstPct}% ({formatINR(inv.gstPaise)})
+                          {inv.govtFeePaise > 0 ? ` + Govt ${formatINR(inv.govtFeePaise)}` : ''}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-slate-500">Extra lesson: {formatINR(enr.extraPricePaise)}</p>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Authoritative Lesson Counters from Operations */}

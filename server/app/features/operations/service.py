@@ -157,6 +157,24 @@ def serialize_lesson(
             ins_name = ins.name if ins else lesson.instructor_id
 
     has_fb = lesson.feedback is not None
+    fb_out = None
+    if has_fb:
+        fb = lesson.feedback
+        fb_out = {
+            "feedbackText": fb.feedback_text,
+            "weaknesses": fb.weaknesses,
+            "recommendedNextPractice": fb.recommended_next_practice,
+            "topicsCovered": list(fb.topics_covered or []),
+            "skillRatings": [
+                {
+                    "skillCode": sr.skill_code,
+                    "skillLabel": sr.skill_label,
+                    "rating": sr.rating,
+                    "practised": bool(sr.practised),
+                }
+                for sr in (fb.ratings or [])
+            ],
+        }
     return {
         "id": lesson.id,
         "learnerId": lesson.learner_id,
@@ -189,6 +207,7 @@ def serialize_lesson(
         "disruptedByEventId": lesson.disrupted_by_event_id,
         "notes": lesson.notes,
         "hasFeedback": has_fb,
+        "feedback": fb_out,
     }
 
 

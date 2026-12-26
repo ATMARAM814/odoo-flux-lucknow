@@ -98,6 +98,13 @@ export interface Lesson {
   disruptedByEventId?: string | null
   notes?: string | null
   hasFeedback: boolean
+  feedback?: {
+    feedbackText?: string | null
+    weaknesses?: string | null
+    recommendedNextPractice?: string | null
+    topicsCovered?: string[]
+    skillRatings?: { skillCode: string; skillLabel?: string; rating: number; practised?: boolean }[]
+  } | null
 }
 
 export interface UsageSummary {
