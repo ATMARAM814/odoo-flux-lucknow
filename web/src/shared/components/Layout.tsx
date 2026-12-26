@@ -16,29 +16,20 @@ import {
   FileUp,
   Fuel,
   GraduationCap,
-<<<<<<< HEAD
-=======
   History,
->>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
   LayoutDashboard,
   LogOut,
   Menu,
   MessageSquare,
   Moon,
-<<<<<<< HEAD
-  Search,
-=======
   PhoneIncoming,
+  Search,
   Settings,
->>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
   ShieldAlert,
   Sun,
   TrendingUp,
   User,
-<<<<<<< HEAD
   UserCheck,
-=======
->>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
   Users,
   Wallet,
   Wrench,
@@ -50,7 +41,7 @@ import { ROLE_LABELS } from '../types';
 
 interface NavGroup {
   label: string;
-  items: { to: string; label: string; icon: React.ReactNode; roles?: string[]; badge?: string }[];
+  items: { to: string; label: string; icon: React.ReactNode; roles?: string[] }[];
 }
 
 export function Layout({
@@ -64,17 +55,6 @@ export function Layout({
   const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-<<<<<<< HEAD
-  const allNavItems: { to: string; label: string; icon: React.ReactNode; roles?: string[] }[] = [
-    // Instructor starts with Dashboard first
-    { to: '/operations/my-dashboard', label: 'My Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['instructor'] },
-    // Learner starts with My Lessons first
-    { to: '/operations/my-lessons', label: 'My Lessons', icon: <Car className="h-4 w-4" />, roles: ['learner'] },
-    // Core Operations
-    { to: '/operations/calendar', label: 'Timetable & Scheduler', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner'] },
-    { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff'] },
-    { to: '/operations/instructor-log', label: 'Lesson Feedback', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
-=======
   const studentNavGroups: NavGroup[] = [
     {
       label: 'My Journey',
@@ -112,71 +92,57 @@ export function Layout({
     },
   ];
 
-  const navGroups: NavGroup[] = user?.role === 'learner' ? studentNavGroups : [
->>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
+  const mainNavGroups: NavGroup[] = [
     {
-      to: user?.role === 'learner' && user.learnerId ? `/operations/progress/${user.learnerId}` : '/operations/progress/L01',
-      label: 'Driving Progress',
-      icon: <TrendingUp className="h-4 w-4" />,
-      roles: ['admin', 'staff', 'instructor', 'learner'],
+      label: 'Fleet & Support (Shantanu)',
+      items: [
+        { to: '/support/fleet', label: 'Fleet & Vehicles', icon: <Car className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
+        { to: '/support/documents', label: 'Vehicle Documents', icon: <FileText className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+        { to: '/support/maintenance', label: 'Maintenance', icon: <Wrench className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+        { to: '/support/fuel', label: 'Fuel & Expenses', icon: <Fuel className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+        { to: '/support/breakdowns', label: 'Breakdowns', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
+        { to: '/support/fines', label: 'Traffic Fines', icon: <ShieldAlert className="h-4 w-4" />, roles: ['admin', 'staff'] },
+      ],
     },
-    { to: '/operations/parent', label: 'Parent Portal', icon: <UserCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
-    { to: '/operations/disruptions', label: 'Disruptions', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
-    { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <Search className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
-    // Fleet & Support items
-    { to: '/support/fleet', label: 'Fleet & Vehicles', icon: <Car className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
-    { to: '/support/documents', label: 'Vehicle Documents', icon: <FileText className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
-    { to: '/support/maintenance', label: 'Maintenance', icon: <Wrench className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
-    { to: '/support/fuel', label: 'Fuel & Expenses', icon: <Fuel className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
-    { to: '/support/breakdowns', label: 'Breakdowns', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
-    { to: '/support/fines', label: 'Traffic Fines', icon: <ShieldAlert className="h-4 w-4" />, roles: ['admin', 'staff'] },
-    // Licences & Testing
-    { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-    { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-    { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-    { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner', 'parent'] },
-    { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
-    // Office
-    { to: '/office/reports', label: 'Office & Billing', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin', 'staff'] },
-    // Profile ALWAYS at the end for instructor
-    { to: '/operations/profile', label: 'My Profile', icon: <User className="h-4 w-4" />, roles: ['instructor'] },
+    {
+      label: 'Licences & Testing',
+      items: [
+        { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'parent'] },
+        { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
+      ],
+    },
+    {
+      label: 'Office & Billing (Atharv)',
+      items: [
+        { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/office/enquiries', label: 'Enquiries & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/office/students', label: 'Students & Docs', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/office/billing', label: 'Billing & Payments', icon: <CreditCard className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/office/payroll', label: 'Instructor Payroll', icon: <Wallet className="h-4 w-4" />, roles: ['admin', 'staff'] },
+      ],
+    },
+    {
+      label: 'Operations (Rutraj)',
+      items: [
+        { to: '/operations/my-dashboard', label: 'My Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['instructor'] },
+        { to: '/operations/calendar', label: 'Timetable & Scheduler', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
+        { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/operations/instructor-log', label: 'Lesson Feedback', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
+        { to: '/operations/parent', label: 'Parent Portal', icon: <UserCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/operations/disruptions', label: 'Disruptions', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+        { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <Search className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
+        { to: '/operations/profile', label: 'My Profile', icon: <User className="h-4 w-4" />, roles: ['instructor'] },
+      ],
+    },
   ];
 
-<<<<<<< HEAD
-  const renderNav = () => {
-    const visible = allNavItems.filter(
-      (item) => !item.roles || (user && item.roles.includes(user.role)),
-    );
-    return (
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {visible.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            onClick={() => setSidebarOpen(false)}
-            className={({ isActive }) =>
-              `flex items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition ${
-                isActive
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'text-navy-100 hover:bg-navy-800 hover:text-white'
-              }`
-            }
-          >
-            <span className="flex items-center gap-2.5">
-              {item.icon}
-              {item.label}
-            </span>
-            {item.to === '/support/notifications' && unreadCount > 0 && (
-              <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
-                {unreadCount}
-              </span>
-            )}
-          </NavLink>
-        ))}
-      </nav>
-    );
-  };
-=======
+  const navGroups = user?.role === 'learner' ? studentNavGroups : mainNavGroups;
+
   const renderNav = () => (
     <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
       {navGroups.map((group) => {
@@ -207,14 +173,9 @@ export function Layout({
                     {item.icon}
                     {item.label}
                   </span>
-                  {item.to === '/support/notifications' && unreadCount > 0 && (
+                  {(item.to === '/support/notifications' || item.to === '/student/notifications') && unreadCount > 0 && (
                     <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
                       {unreadCount}
-                    </span>
-                  )}
-                  {item.badge && (
-                    <span className="rounded px-1.5 py-0.5 text-[10px] font-medium text-navy-300 bg-navy-800">
-                      {item.badge}
                     </span>
                   )}
                 </NavLink>
@@ -225,7 +186,6 @@ export function Layout({
       })}
     </nav>
   );
->>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950">
@@ -277,12 +237,24 @@ export function Layout({
               <Menu className="h-5 w-5" />
             </button>
             <div className="hidden sm:block">
-              <p className="text-sm font-semibold text-navy-900 dark:text-white">Pune Branch · Support & Fleet Suite</p>
+              <p className="text-sm font-semibold text-navy-900 dark:text-white">Pune Branch · FirstGear ERP</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Asia/Kolkata</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              to={user?.role === 'learner' ? '/student/notifications' : '/support/notifications'}
+              className="relative rounded-lg p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800"
+              title="Notifications"
+            >
+              <Bell className="h-5 w-5" />
+              {unreadCount > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                  {unreadCount}
+                </span>
+              )}
+            </Link>
             <button
               onClick={toggleTheme}
               className="rounded-lg p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800"

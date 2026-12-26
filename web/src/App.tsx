@@ -5,7 +5,7 @@ import { useAuth } from './shared/auth';
 import { Layout } from './shared/components/Layout';
 import { LoginPage } from './shared/components/LoginPage';
 import { LoadingState } from './shared/components/ui';
-import { UnderDevelopmentPage } from './shared/components/UnderDevelopmentPage';
+import { OfficeApp } from './features/office/OfficeApp';
 import { OperationsRouter } from './features/operations/OperationsRouter';
 import { StudentDashboardPage } from './features/student/pages/StudentDashboardPage';
 import { StudentProfilePortalPage } from './features/student/pages/StudentProfilePortalPage';
@@ -20,16 +20,15 @@ import { StudentSupportPage } from './features/student/pages/StudentSupportPage'
 import { StudentSettingsPage } from './features/student/pages/StudentSettingsPage';
 import { FleetPage } from './features/support/pages/FleetPage';
 import { DocumentsPage } from './features/support/pages/DocumentsPage';
+import { MaintenancePage } from './features/support/pages/MaintenancePage';
+import { FuelPage } from './features/support/pages/FuelPage';
+import { BreakdownsPage } from './features/support/pages/BreakdownsPage';
+import { FinesPage } from './features/support/pages/FinesPage';
+import { LicencesPage } from './features/support/pages/LicencesPage';
+import { RtoTestsPage } from './features/support/pages/RtoTestsPage';
 import { MockTestPage } from './features/support/pages/MockTestPage';
-
-function UnderDevPage({ title }: { title: string }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm dark:border-navy-800 dark:bg-navy-900">
-      <h2 className="text-lg font-semibold text-navy-900 dark:text-white">{title}</h2>
-      <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Under Development</p>
-    </div>
-  );
-}
+import { ReadinessPage } from './features/support/pages/ReadinessPage';
+import { NotificationsPage } from './features/support/pages/NotificationsPage';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -57,21 +56,13 @@ export default function App() {
   if (!user) return <LoginPage />;
 
   const defaultRoute =
-<<<<<<< HEAD
     user.role === 'instructor'
       ? '/operations/my-dashboard'
       : user.role === 'learner'
-        ? '/operations/my-lessons'
-        : user.role === 'parent'
-          ? '/operations/parent'
-          : '/support/fleet';
-=======
-    user.role === 'learner'
       ? '/student/dashboard'
       : user.role === 'parent'
-      ? '/support/licences'
+      ? '/operations/parent'
       : '/support/fleet';
->>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
 
   return (
     <Layout unreadCount={unreadCount}>
@@ -98,18 +89,13 @@ export default function App() {
         {/* Support & Fleet (Shantanu) */}
         <Route path="/support/fleet" element={<FleetPage />} />
         <Route path="/support/documents" element={<DocumentsPage />} />
-        <Route path="/support/maintenance" element={<UnderDevelopmentPage moduleName="Maintenance" />} />
-        <Route path="/support/fuel" element={<UnderDevelopmentPage moduleName="Fuel & Expenses" />} />
-        <Route path="/support/breakdowns" element={<UnderDevelopmentPage moduleName="Breakdowns" />} />
-        <Route path="/support/fines" element={<UnderDevelopmentPage moduleName="Traffic Fines" />} />
-        <Route path="/support/licences" element={<UnderDevelopmentPage moduleName="Licence Tracker" />} />
-        <Route path="/support/rto-tests" element={<UnderDevelopmentPage moduleName="RTO Driving Tests" />} />
+        <Route path="/support/maintenance" element={<MaintenancePage />} />
+        <Route path="/support/fuel" element={<FuelPage />} />
+        <Route path="/support/breakdowns" element={<BreakdownsPage />} />
+        <Route path="/support/fines" element={<FinesPage />} />
+        <Route path="/support/licences" element={<LicencesPage />} />
+        <Route path="/support/rto-tests" element={<RtoTestsPage />} />
         <Route path="/support/mock-test" element={<MockTestPage />} />
-<<<<<<< HEAD
-        <Route path="/support/readiness" element={<UnderDevelopmentPage moduleName="Theory Readiness" />} />
-        <Route path="/support/notifications" element={<UnderDevelopmentPage moduleName="Notifications" />} />
-        <Route path="/office/*" element={<UnderDevelopmentPage moduleName="Office Dashboard & CRM" />} />
-=======
         <Route path="/support/readiness" element={<ReadinessPage />} />
         <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
 
@@ -118,7 +104,8 @@ export default function App() {
           path="/office/*"
           element={user.role === 'learner' ? <Navigate to="/student/dashboard" replace /> : <OfficeApp embedded />}
         />
->>>>>>> fa16251 (Add complete Student Portal, JWT bridge, auto trial account provisioning, and Office/Operations fixes)
+
+        {/* Operations (Rutraj) */}
         <Route path="/operations/*" element={<OperationsRouter />} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>
