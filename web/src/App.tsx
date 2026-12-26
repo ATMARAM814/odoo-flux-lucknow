@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { apiRequest } from './shared/api';
 import { useAuth } from './shared/auth';
 import { Layout } from './shared/components/Layout';
+import { LandingPage } from './shared/components/LandingPage';
 import { LoginPage } from './shared/components/LoginPage';
 import { LoadingState } from './shared/components/ui';
 
@@ -65,8 +66,9 @@ export default function App() {
   if (!user) {
     return (
       <Routes>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
   }
