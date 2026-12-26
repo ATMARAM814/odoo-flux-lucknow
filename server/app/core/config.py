@@ -1,0 +1,30 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(Path(__file__).resolve().parents[3] / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    database_url: str = "sqlite:///./firstgear.db"
+    jwt_secret: str = "dev-firstgear-secret-key-2026-change-in-production"
+    jwt_algorithm: str = "HS256"
+    jwt_expires_minutes: int = 720
+    app_env: str = "development"
+    timezone: str = "Asia/Kolkata"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    mock_peers: bool = True
+    office_api_url: str = "http://localhost:8000/api/v1/office"
+    operations_api_url: str = "http://localhost:8000/api/v1/operations"
+    upload_dir: str = "./uploads"
+    theory_readiness_threshold_percent: int = 80
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+settings = Settings()

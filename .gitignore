@@ -1,1 +1,16 @@
 .jetro/
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+server/.venv/
+server/uploads/
+server/*.db
+server/*.db-journal
+web/node_modules/
+web/dist/
+.vscode/
+.DS_Store
+Thumbs.db
