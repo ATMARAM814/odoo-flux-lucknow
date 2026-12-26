@@ -10,7 +10,7 @@ from tests.operations.conftest import auth_headers
 def test_early_and_late_cancellation_exact_180_min_boundary(test_db):
     db, _ = test_db
     d = demo_day_date_str(1)
-    staff = CurrentUser(userId="U-STAFF", name="Staff", role="staff")
+    staff = CurrentUser(user_id="U-STAFF", email="staff@firstgear.in", name="Staff", role="staff")
 
     # Book two lessons at 07:00
     l_early = service.create_booking(

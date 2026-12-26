@@ -44,6 +44,21 @@ const SUBTITLES: Record<ViewKey, string> = {
   payroll: "Instructor payouts from completed actual teaching minutes",
 };
 
+const UNDER_DEV_VIEWS = new Set<ViewKey>(["reports", "enrollments", "billing", "payroll"]);
+
+function UnderDevelopmentCard({ title }: { title: string }) {
+  return (
+    <div className="fg-card" style={{ textAlign: "center", padding: "64px 24px" }}>
+      <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: "#0f1b30" }}>
+        {title}
+      </h2>
+      <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#64748b" }}>
+        Under Development
+      </p>
+    </div>
+  );
+}
+
 function viewFromPath(pathname: string): ViewKey {
   const seg = pathname.replace(/^\/office\/?/, "").split("/")[0] as ViewKey;
   if (["reports", "enquiries", "students", "courses", "enrollments", "billing", "payroll"].includes(seg)) {
@@ -126,44 +141,31 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
               {selectedLearnerId ? "Complete profile, documents, signature, lessons, licence & billing" : SUBTITLES[view]}
             </p>
           </div>
-          <div className="fg-role-switch" style={{ background: "#fff", padding: "6px 10px", borderRadius: 10, border: "1px solid #e2e8f0" }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "#64748b" }}>Demo Role:</span>
-            <select
-              className="fg-select"
-              style={{ width: 215, padding: "4px 8px", fontSize: 12.5, border: "none", background: "transparent", fontWeight: 600 }}
-              value={activeUserId}
-              onChange={(e) => handleSwitchUser(e.target.value)}
-            >
-              {demoUsers.length === 0 ? (
-                <option value="U_ADMIN">Atharv (Owner / Admin)</option>
-              ) : (
-                demoUsers.map((u) => (
-                  <option key={u.userId} value={u.userId}>
-                    {u.displayName} [{u.role}]
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
         </div>
 
         <div key={`${activeUserId}-${view}-${selectedLearnerId || ""}`}>
-          {view === "enquiries" && <EnquiriesPage onOpenLearner={openLearner} />}
-          {view === "students" &&
-            (selectedLearnerId ? (
-              <StudentProfilePage
-                learnerId={selectedLearnerId}
-                onBack={() => setSelectedLearnerId(null)}
-                onOpenBilling={() => navClick("billing")}
-              />
-            ) : (
-              <StudentsPage onSelect={openLearner} />
-            ))}
-          {view === "courses" && <CoursesPage />}
-          {view === "enrollments" && <EnrollmentsPage onOpenLearner={openLearner} />}
-          {view === "billing" && <BillingPage />}
-          {view === "payroll" && <PayrollPage />}
-          {view === "reports" && <ReportsPage onOpenLearner={openLearner} />}
+          {UNDER_DEV_VIEWS.has(view) ? (
+            <UnderDevelopmentCard title={title} />
+          ) : (
+            <>
+              {view === "enquiries" && <EnquiriesPage onOpenLearner={openLearner} />}
+              {view === "students" &&
+                (selectedLearnerId ? (
+                  <StudentProfilePage
+                    learnerId={selectedLearnerId}
+                    onBack={() => setSelectedLearnerId(null)}
+                    onOpenBilling={() => navClick("billing")}
+                  />
+                ) : (
+                  <StudentsPage onSelect={openLearner} />
+                ))}
+              {view === "courses" && <CoursesPage />}
+              {view === "enrollments" && <EnrollmentsPage onOpenLearner={openLearner} />}
+              {view === "billing" && <BillingPage />}
+              {view === "payroll" && <PayrollPage />}
+              {view === "reports" && <ReportsPage onOpenLearner={openLearner} />}
+            </>
+          )}
         </div>
       </div>
     );

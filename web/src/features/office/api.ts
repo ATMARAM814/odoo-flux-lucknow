@@ -85,6 +85,10 @@ export const officeApi = {
   getLearnerOverview: (id: string) => req<LearnerOverview>(`/learners/${id}/overview`),
   updateLearner: (id: string, body: any) =>
     req<Learner>(`/learners/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  listParentLinks: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return req<ParentLink[]>(`/parent-links${qs ? `?${qs}` : ""}`);
+  },
   createParentLink: (body: any) =>
     req<ParentLink>("/parent-links", { method: "POST", body: JSON.stringify(body) }),
 

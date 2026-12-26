@@ -6,20 +6,30 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  CalendarPlus,
   Car,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
   FileCheck2,
   FileText,
+  FileUp,
   Fuel,
   GraduationCap,
+  History,
+  LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
   PhoneIncoming,
+  Search,
+  Settings,
   ShieldAlert,
   Sun,
+  TrendingUp,
+  User,
+  UserCheck,
   Users,
   Wallet,
   Wrench,
@@ -45,9 +55,46 @@ export function Layout({
   const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const navGroups: NavGroup[] = [
+  const studentNavGroups: NavGroup[] = [
     {
-      label: 'Fleet & Support',
+      label: 'My Journey',
+      items: [
+        { to: '/student/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
+        { to: '/student/profile', label: 'My Profile', icon: <User className="h-4 w-4" /> },
+        { to: '/student/course', label: 'My Course', icon: <BookOpen className="h-4 w-4" /> },
+      ],
+    },
+    {
+      label: 'Lessons & Progress',
+      items: [
+        { to: '/student/book', label: 'Book a Lesson', icon: <CalendarPlus className="h-4 w-4" /> },
+        { to: '/student/schedule', label: 'My Schedule', icon: <CalendarDays className="h-4 w-4" /> },
+        { to: '/student/history', label: 'Lesson History', icon: <History className="h-4 w-4" /> },
+        { to: '/student/progress', label: 'Driving Progress', icon: <TrendingUp className="h-4 w-4" /> },
+      ],
+    },
+    {
+      label: 'Tests, Licence & Docs',
+      items: [
+        { to: '/student/mock-tests', label: 'Mock Tests', icon: <ClipboardCheck className="h-4 w-4" /> },
+        { to: '/student/licence', label: 'Driving Licence', icon: <FileCheck2 className="h-4 w-4" /> },
+        { to: '/student/documents', label: 'Documents', icon: <FileUp className="h-4 w-4" /> },
+        { to: '/student/payments', label: 'Payments & Invoices', icon: <CreditCard className="h-4 w-4" /> },
+      ],
+    },
+    {
+      label: 'Account',
+      items: [
+        { to: '/student/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
+        { to: '/student/support', label: 'Feedback & Support', icon: <MessageSquare className="h-4 w-4" /> },
+        { to: '/student/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
+      ],
+    },
+  ];
+
+  const mainNavGroups: NavGroup[] = [
+    {
+      label: 'Fleet & Support (Shantanu)',
       items: [
         { to: '/support/fleet', label: 'Fleet & Vehicles', icon: <Car className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
         { to: '/support/documents', label: 'Vehicle Documents', icon: <FileText className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
@@ -60,19 +107,19 @@ export function Layout({
     {
       label: 'Licences & Testing',
       items: [
-        { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-        { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['learner', 'parent'] },
-        { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner', 'parent'] },
+        { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'parent'] },
         { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
       ],
     },
     {
-      label: 'Office & Billing',
+      label: 'Office & Billing (Atharv)',
       items: [
         { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin', 'staff'] },
         { to: '/office/enquiries', label: 'Enquiries & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/students', label: 'Students & Docs', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
+        { to: '/office/students', label: 'Students & Docs', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
         { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff'] },
         { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['admin', 'staff'] },
         { to: '/office/billing', label: 'Billing & Payments', icon: <CreditCard className="h-4 w-4" />, roles: ['admin', 'staff'] },
@@ -80,18 +127,21 @@ export function Layout({
       ],
     },
     {
-      label: 'Operations',
+      label: 'Operations (Rutraj)',
       items: [
-        { to: '/operations/calendar', label: 'Timetable & Bookings', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
-        { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/operations/my-lessons', label: 'My Lessons', icon: <BookOpen className="h-4 w-4" />, roles: ['learner'] },
-        { to: '/operations/instructor-log', label: 'Lesson Feedback Log', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['instructor', 'admin', 'staff'] },
-        { to: '/operations/parent', label: 'Parent Portal', icon: <FileCheck2 className="h-4 w-4" />, roles: ['parent'] },
-        { to: '/operations/disruptions', label: 'Disruptions Queue', icon: <AlertTriangle className="h-4 w-4" />, roles: ['staff', 'mechanic'] },
-        { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <ShieldAlert className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/operations/my-dashboard', label: 'My Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['instructor'] },
+        { to: '/operations/calendar', label: 'Timetable & Scheduler', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
+        { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff'] },
+        { to: '/operations/instructor-log', label: 'Lesson Feedback', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
+        { to: '/operations/parent', label: 'Parent Portal', icon: <UserCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+        { to: '/operations/disruptions', label: 'Disruptions', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+        { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <Search className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
+        { to: '/operations/profile', label: 'My Profile', icon: <User className="h-4 w-4" />, roles: ['instructor'] },
       ],
     },
   ];
+
+  const navGroups = user?.role === 'learner' ? studentNavGroups : mainNavGroups;
 
   const renderNav = () => (
     <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4 space-y-5">
@@ -123,7 +173,7 @@ export function Layout({
                     {item.icon}
                     {item.label}
                   </span>
-                  {item.to === '/support/notifications' && unreadCount > 0 && (
+                  {(item.to === '/support/notifications' || item.to === '/student/notifications') && unreadCount > 0 && (
                     <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
                       {unreadCount}
                     </span>
@@ -187,12 +237,24 @@ export function Layout({
               <Menu className="h-5 w-5" />
             </button>
             <div className="hidden sm:block">
-              <p className="text-sm font-semibold text-navy-900 dark:text-white">Pune Branch · Support & Fleet Suite</p>
+              <p className="text-sm font-semibold text-navy-900 dark:text-white">Pune Branch · FirstGear ERP</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Asia/Kolkata</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              to={user?.role === 'learner' ? '/student/notifications' : '/support/notifications'}
+              className="relative rounded-lg p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800"
+              title="Notifications"
+            >
+              <Bell className="h-5 w-5" />
+              {unreadCount > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                  {unreadCount}
+                </span>
+              )}
+            </Link>
             <button
               onClick={toggleTheme}
               className="rounded-lg p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800"

@@ -15,7 +15,13 @@ export function StudentsPage({ onSelect }: { onSelect: (id: string) => void }) {
     setLoading(true);
     setError(null);
     try {
-      setLearners(await officeApi.listLearners(query.trim()));
+      const [allLearners, enrollments] = await Promise.all([
+        officeApi.listLearners(query.trim()),
+        officeApi.listEnrollments().catch(() => []),
+      ]);
+      const enrolledIds = new Set(enrollments.map((e) => e.learnerId));
+      // Only show learners who are officially enrolled (leads/trials stay in Enquiries & CRM)
+      setLearners(allLearners.filter((l) => enrolledIds.has(l.id)));
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -30,7 +36,12 @@ export function StudentsPage({ onSelect }: { onSelect: (id: string) => void }) {
   return (
     <div className="fg-card">
       <div className="fg-card-head">
-        <h2>Student Directory</h2>
+        <div>
+          <h2 style={{ margin: 0 }}>Student Directory</h2>
+          <div style={{ fontSize: 12, color: "var(--fg-muted)", marginTop: 2 }}>
+            Showing enrolled students only — leads &amp; trials stay in Enquiries &amp; CRM until enrolled.
+          </div>
+        </div>
         <div className="fg-toolbar" style={{ marginBottom: 0 }}>
           <input
             className="fg-input"

@@ -421,7 +421,58 @@ def request_trial_for_enquiry(
     ))
     db.commit()
     db.refresh(enq)
-    return {"enquiry": enquiry_to_out(db, enq), "booking": booking}
+
+    # Auto-provision a real Student Portal login account when a trial lesson is scheduled
+    student_account = None
+    try:
+        import re
+        from app.core.database import SessionLocal as CoreSessionLocal
+        from app.core.models import User as CoreUser
+        from app.core.security import hash_password
+
+        first_name = re.sub(r"[^a-z0-9]", "", enq.student_name.strip().split()[0].lower()) or "student"
+        temp_password = f"{first_name}@123"
+        login_email = (enq.email or "").strip().lower() or f"{first_name}.{enq.learner_id.lower()}@firstgear.in"
+
+        with CoreSessionLocal() as core_db:
+            existing_user = core_db.query(CoreUser).filter(CoreUser.learner_id == enq.learner_id).first()
+            if existing_user:
+                student_account = {
+                    "email": existing_user.email,
+                    "username": existing_user.email,
+                    "password": temp_password,
+                    "learnerId": enq.learner_id,
+                    "created": False,
+                }
+            else:
+                # Ensure unique email
+                if core_db.query(CoreUser).filter(CoreUser.email == login_email).first():
+                    login_email = f"{first_name}.{enq.learner_id.lower()}@firstgear.in"
+                new_user = CoreUser(
+                    id=f"U-{enq.learner_id}",
+                    email=login_email,
+                    name=enq.student_name.strip(),
+                    role="learner",
+                    password_hash=hash_password(temp_password),
+                    phone=enq.phone,
+                    learner_id=enq.learner_id,
+                    instructor_id=None,
+                    linked_learner_ids=None,
+                )
+                core_db.add(new_user)
+                core_db.commit()
+                student_account = {
+                    "email": login_email,
+                    "username": login_email,
+                    "password": temp_password,
+                    "learnerId": enq.learner_id,
+                    "created": True,
+                }
+    except Exception:
+        # Never block trial booking in standalone mode where core_users isn't mounted
+        student_account = None
+
+    return {"enquiry": enquiry_to_out(db, enq), "booking": booking, "studentAccount": student_account}
 
 
 @router.post("/enquiries/{enquiry_id}/convert", response_model=EnrollmentOut, status_code=201)
@@ -561,12 +612,22 @@ def update_learner(
     learner_id: str,
     payload: LearnerUpdate,
     db: Session = Depends(get_db),
-    _: UserContext = Depends(require_roles({"admin", "staff"})),
+    user: UserContext = Depends(get_current_user),
 ):
     learner = db.get(Learner, learner_id)
     if not learner:
         raise OfficeError(404, "LEARNER_NOT_FOUND", f"Learner '{learner_id}' not found.")
-    for k, v in payload.model_dump(exclude_unset=True).items():
+
+    if user.is_office_staff:
+        updates = payload.model_dump(exclude_unset=True)
+    elif user.role == "learner" and user.learner_id == learner_id:
+        # Learners may ONLY update permitted personal contact/preference fields
+        allowed_fields = {"email", "address", "pickup_location", "preferred_time", "instructor_preference"}
+        updates = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if k in allowed_fields}
+    else:
+        raise OfficeError(403, "FORBIDDEN", f"Not authorized to update learner '{learner_id}'.")
+
+    for k, v in updates.items():
         setattr(learner, k, v)
     db.commit()
     db.refresh(learner)

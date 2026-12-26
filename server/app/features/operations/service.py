@@ -56,6 +56,18 @@ def _new_id(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex[:8].upper()}"
 
 
+def _iso_from_utc(dt: datetime | None) -> str | None:
+    converted = from_utc_naive_to_ist(dt)
+    return to_iso_ist(converted) if converted is not None else None
+
+
+def _req_ist(dt: datetime | None) -> datetime:
+    converted = from_utc_naive_to_ist(dt)
+    if converted is None:
+        raise ValueError("Expected non-null datetime value")
+    return converted
+
+
 def serialize_instructor(db: Session, ins: Instructor) -> dict[str, Any]:
     lessons = db.query(Lesson).filter(Lesson.instructor_id == ins.id).all()
     assigned = sum(1 for l in lessons if l.status == "booked")
@@ -78,8 +90,8 @@ def serialize_instructor(db: Session, ins: Instructor) -> dict[str, Any]:
             "id": lv.id,
             "instructorId": lv.instructor_id,
             "leaveType": lv.leave_type,
-            "start": to_iso_ist(from_utc_naive_to_ist(lv.start_dt)),
-            "end": to_iso_ist(from_utc_naive_to_ist(lv.end_dt)),
+            "start": _iso_from_utc(lv.start_dt),
+            "end": _iso_from_utc(lv.end_dt),
             "reason": lv.reason,
             "status": lv.status,
         }
@@ -151,10 +163,10 @@ def serialize_lesson(
         "learnerName": learner_name,
         "enrollmentId": lesson.enrollment_id,
         "kind": lesson.kind,
-        "start": to_iso_ist(from_utc_naive_to_ist(lesson.scheduled_start)),
-        "end": to_iso_ist(from_utc_naive_to_ist(lesson.scheduled_end)),
-        "actualStart": to_iso_ist(from_utc_naive_to_ist(lesson.actual_start)) if lesson.actual_start else None,
-        "actualEnd": to_iso_ist(from_utc_naive_to_ist(lesson.actual_end)) if lesson.actual_end else None,
+        "start": _iso_from_utc(lesson.scheduled_start),
+        "end": _iso_from_utc(lesson.scheduled_end),
+        "actualStart": _iso_from_utc(lesson.actual_start),
+        "actualEnd": _iso_from_utc(lesson.actual_end),
         "status": lesson.status,
         "vehicleType": lesson.vehicle_type,
         "vehicleId": lesson.vehicle_id,
@@ -171,9 +183,9 @@ def serialize_lesson(
         "billedSynced": bool(lesson.billed_synced),
         "cancelReason": lesson.cancel_reason,
         "cancelledBy": lesson.cancelled_by,
-        "cancelledAt": to_iso_ist(from_utc_naive_to_ist(lesson.cancelled_at)) if lesson.cancelled_at else None,
+        "cancelledAt": _iso_from_utc(lesson.cancelled_at),
         "completedBy": lesson.completed_by,
-        "completedAt": to_iso_ist(from_utc_naive_to_ist(lesson.completed_at)) if lesson.completed_at else None,
+        "completedAt": _iso_from_utc(lesson.completed_at),
         "disruptedByEventId": lesson.disrupted_by_event_id,
         "notes": lesson.notes,
         "hasFeedback": has_fb,
@@ -295,7 +307,7 @@ def get_usage_summary(db: Session, learner_id: str, enrollment_id: str | None = 
 
 def _queue_reminder(lesson: Lesson, text: str) -> None:
     notifier = NotificationAdapter()
-    start_ist = from_utc_naive_to_ist(lesson.scheduled_start)
+    start_ist = _req_ist(lesson.scheduled_start)
     due_at = (start_ist - timedelta(days=1)).isoformat()
     dedupe = lesson.reminder_dedupe_key or f"reminder:{lesson.id}"
     lesson.reminder_dedupe_key = dedupe
@@ -520,7 +532,7 @@ def cancel_lesson(
             raise AppError(409, "INVALID_STATUS", f"Cannot cancel a lesson with status '{lesson.status}'")
 
         effective_now = ensure_ist(now_override) if now_override else now_ist()
-        scheduled_ist = from_utc_naive_to_ist(lesson.scheduled_start)
+        scheduled_ist = _req_ist(lesson.scheduled_start)
         minutes_before = (scheduled_ist - effective_now).total_seconds() / 60.0
 
         # Policy: strictly < 180 minutes by learner consumes 1 credit on included road lessons.
@@ -587,7 +599,7 @@ def reschedule_lesson(
 
         # Check late change policy for learner-initiated reschedules
         effective_now = ensure_ist(now_override) if now_override else now_ist()
-        old_start_ist = from_utc_naive_to_ist(lesson.scheduled_start)
+        old_start_ist = _req_ist(lesson.scheduled_start)
         mins_before = (old_start_ist - effective_now).total_seconds() / 60.0
         if (
             user.role == "learner"
@@ -710,7 +722,7 @@ def complete_lesson(
         if lesson.status not in ("booked",):
             raise AppError(409, "INVALID_STATUS", f"Cannot complete a lesson in status '{lesson.status}'")
 
-        actual_start = parse_iso_ist(payload["actualStart"]) if payload.get("actualStart") else from_utc_naive_to_ist(lesson.scheduled_start)
+        actual_start = parse_iso_ist(payload["actualStart"]) if payload.get("actualStart") else _req_ist(lesson.scheduled_start)
         actual_end = parse_iso_ist(payload["actualEnd"]) if payload.get("actualEnd") else actual_start + timedelta(minutes=int(payload["actualMinutes"]))
 
         lesson.status = "completed"
@@ -736,7 +748,7 @@ def complete_lesson(
                 "enrollmentId": lesson.enrollment_id,
                 "kind": lesson.kind,
                 "chargePaise": lesson.charge_paise,
-                "completedAt": to_iso_ist(from_utc_naive_to_ist(lesson.completed_at)),
+                "completedAt": _iso_from_utc(lesson.completed_at),
             })
             lesson.billed_synced = True
             lesson.billing_sync_ref = sync_resp.get("billingSyncRef")
@@ -878,7 +890,7 @@ def get_learner_progress(db: Session, learner_id: str, user: CurrentUser) -> dic
         lesson = next((l for l in lessons if l.id == fb.lesson_id), None)
         point: dict[str, Any] = {
             "lessonId": fb.lesson_id,
-            "date": to_iso_ist(from_utc_naive_to_ist(lesson.scheduled_start))[:10] if lesson else fb.created_at.date().isoformat(),
+            "date": (_iso_from_utc(lesson.scheduled_start) or "")[:10] if lesson else fb.created_at.date().isoformat(),
         }
         ratings_list = []
         for sr in fb.ratings:
@@ -1029,8 +1041,8 @@ def handle_disruption(
         all_active_instructors = db.query(Instructor).filter(Instructor.status == "active").all() if disruption_type == "instructor_sick" else []
 
         for lesson in affected:
-            l_start = from_utc_naive_to_ist(lesson.scheduled_start)
-            l_end = from_utc_naive_to_ist(lesson.scheduled_end)
+            l_start = _req_ist(lesson.scheduled_start)
+            l_end = _req_ist(lesson.scheduled_end)
             prev_ins, prev_veh = lesson.instructor_id, lesson.vehicle_id
             lesson.disrupted_by_event_id = event_id
 

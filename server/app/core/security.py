@@ -67,7 +67,6 @@ class CurrentUser(CamelModel):
     def linkedLearnerIds(self) -> list[str]:
         return self.linked_learner_ids
 
-
 def create_access_token(user: User) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expires_minutes)
     payload = {
