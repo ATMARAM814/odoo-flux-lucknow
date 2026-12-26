@@ -57,7 +57,6 @@ export function StudentBookLessonPage() {
   const [pickup, setPickup] = useState('');
 
   const [slots, setSlots] = useState<SlotItem[]>([]);
-  const [slotSelections, setSlotSelections] = useState<Record<string, { instructorId?: string; vehicleId?: string }>>({});
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
 
@@ -326,8 +325,8 @@ export function StudentBookLessonPage() {
           kind,
           start: confirmSlot.start,
           end: confirmSlot.end,
-          vehicleId: selectedOption.requiresVehicle ? confirmSlot.vehicleId : null,
-          instructorId: confirmSlot.instructorId,
+          vehicleId: null,
+          instructorId: null,
           vehicleType,
           pickup: selectedOption.requiresVehicle ? pickup.trim() || null : null,
           pickupRequired: selectedOption.requiresVehicle && Boolean(pickup.trim()),
@@ -348,7 +347,7 @@ export function StudentBookLessonPage() {
       );
       await Promise.all([refreshContext(), loadSlots()]);
     } catch (err: any) {
-      setError(err?.message || 'Slot is no longer available. Please select another time.');
+      setError(err?.message || 'Booking cancelled: no available instructor or compatible vehicle for this slot.');
       setConfirmSlot(null);
       loadSlots();
     } finally {
@@ -578,42 +577,21 @@ export function StudentBookLessonPage() {
         ) : slots.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700">
             <Clock className="mx-auto mb-2 h-7 w-7 text-slate-300" />
-            No open slots for this selection. Try another date or change your instructor preference.
+            <p className="font-medium text-slate-700 dark:text-slate-300">No available slots for this selection.</p>
+            <p className="mt-1 text-xs text-slate-500">
+              All instructors or compatible vehicles are currently busy, on leave, or under maintenance. Try another date or preference.
+            </p>
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {groupedSlots.map((group) => {
-              const sel = slotSelections[group.key] || {};
-              const uniqueInstructors = Array.from(
-                new Map(
-                  group.items.map((it) => [it.instructorId, it.instructorName || it.instructorId]),
-                ).entries(),
-              );
-              const selectedInstructorId = sel.instructorId || '';
-              const compatibleItems = selectedInstructorId
-                ? group.items.filter((it) => it.instructorId === selectedInstructorId)
-                : group.items;
-              const uniqueVehicles = selectedOption.requiresVehicle
-                ? Array.from(
-                    new Map(
-                      compatibleItems
-                        .filter((it) => it.vehicleId)
-                        .map((it) => [it.vehicleId as string, it.vehicleRegNo || (it.vehicleId as string)]),
-                    ).entries(),
-                  )
-                : [];
-              const selectedVehicleId = sel.vehicleId || '';
-              const chosenSlot =
-                compatibleItems.find(
-                  (it) => !selectedVehicleId || it.vehicleId === selectedVehicleId,
-                ) || compatibleItems[0] || group.items[0];
-
+              const firstSlot = group.items[0];
               return (
                 <div
                   key={group.key}
                   className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-teal-500 dark:border-navy-800"
                 >
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-base font-bold text-navy-900 dark:text-white">
@@ -624,62 +602,25 @@ export function StudentBookLessonPage() {
                           {selectedOption.isPaid ? formatINR(selectedOption.chargePaise) : 'Included in course'}
                         </p>
                       </div>
-                      <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
-                        {uniqueInstructors.length} avail
+                      <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
+                        Available
                       </span>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <select
-                        value={selectedInstructorId}
-                        onChange={(e) =>
-                          setSlotSelections((prev) => ({
-                            ...prev,
-                            [group.key]: { instructorId: e.target.value, vehicleId: '' },
-                          }))
-                        }
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
-                      >
-                        <option value="">Any Available Instructor ({uniqueInstructors.length})</option>
-                        {uniqueInstructors.map(([id, name]) => (
-                          <option key={id} value={id}>
-                            {name} ({id})
-                          </option>
-                        ))}
-                      </select>
-
-                      {selectedOption.requiresVehicle && uniqueVehicles.length > 0 && (
-                        <select
-                          value={selectedVehicleId}
-                          onChange={(e) =>
-                            setSlotSelections((prev) => ({
-                              ...prev,
-                              [group.key]: { ...prev[group.key], vehicleId: e.target.value },
-                            }))
-                          }
-                          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
-                        >
-                          <option value="">Any Compatible Vehicle ({uniqueVehicles.length})</option>
-                          {uniqueVehicles.map(([id, label]) => (
-                            <option key={id} value={id}>
-                              {label} ({id})
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      {!selectedOption.requiresVehicle && (
-                        <p className="text-[11px] text-slate-500">
-                          Resource: <strong>{kind === 'simulator' ? 'Simulator Bay' : 'Classroom (Group)'}</strong>
-                        </p>
-                      )}
-                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {selectedOption.requiresVehicle
+                        ? 'Instructor & compatible vehicle will be assigned automatically.'
+                        : kind === 'simulator'
+                        ? 'Instructor & Simulator Bay assigned automatically.'
+                        : 'Instructor & Classroom assigned automatically.'}
+                    </p>
                   </div>
 
                   <button
-                    onClick={() => openConfirmModal(chosenSlot)}
+                    onClick={() => openConfirmModal(firstSlot)}
                     className="w-full rounded-lg bg-teal-600 py-2 text-xs font-semibold text-white hover:bg-teal-700"
                   >
-                    Select Slot
+                    Book Slot
                   </button>
                 </div>
               );
@@ -720,13 +661,13 @@ export function StudentBookLessonPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Instructor</span>
-                <strong>{confirmSlot.instructorName || confirmSlot.instructorId}</strong>
+                <strong className="text-teal-700 dark:text-teal-300">Auto-assigned on confirmation</strong>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Resource</span>
-                <strong>
+                <strong className="text-teal-700 dark:text-teal-300">
                   {selectedOption.requiresVehicle
-                    ? confirmSlot.vehicleRegNo || confirmSlot.vehicleId
+                    ? 'Compatible vehicle (auto-assigned)'
                     : kind === 'simulator'
                     ? 'Simulator Resource'
                     : 'Theory Classroom'}
