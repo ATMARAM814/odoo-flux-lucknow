@@ -120,15 +120,24 @@ export default function App() {
         <Route path="/student/settings" element={<StudentSettingsPage />} />
 
         {/* Support & Fleet */}
-        <Route path="/support/fleet" element={<FleetPage />} />
+        <Route
+          path="/support/fleet"
+          element={user.role === 'instructor' ? <Navigate to="/operations/my-dashboard" replace /> : <FleetPage />}
+        />
         <Route path="/support/documents" element={<DocumentsPage />} />
         <Route path="/support/maintenance" element={<MaintenancePage />} />
         <Route path="/support/fuel" element={<FuelPage />} />
         <Route path="/support/breakdowns" element={<BreakdownsPage />} />
         <Route path="/support/fines" element={<FinesPage />} />
         <Route path="/support/licences" element={<LicencesPage />} />
-        <Route path="/support/rto-tests" element={<RtoTestsPage />} />
-        <Route path="/support/mock-test" element={<MockTestPage />} />
+        <Route
+          path="/support/rto-tests"
+          element={user.role === 'parent' ? <Navigate to="/operations/parent" replace /> : <RtoTestsPage />}
+        />
+        <Route
+          path="/support/mock-test"
+          element={user.role === 'parent' ? <Navigate to="/operations/parent" replace /> : <MockTestPage />}
+        />
         <Route path="/support/readiness" element={<ReadinessPage />} />
         <Route path="/support/notifications" element={<NotificationsPage onUnreadChange={refreshUnread} />} />
 

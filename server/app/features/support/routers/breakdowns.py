@@ -119,6 +119,21 @@ def report_breakdown(
     if not vehicle:
         raise AppError(404, "VEHICLE_NOT_FOUND", f"Vehicle '{payload.vehicle_id}' not found")
 
+    active_breakdown = (
+        db.query(VehicleBreakdown)
+        .filter(
+            VehicleBreakdown.vehicle_id == vehicle.id,
+            VehicleBreakdown.repair_status.notin_(("repaired", "closed")),
+        )
+        .first()
+    )
+    if active_breakdown:
+        raise AppError(
+            409,
+            "BREAKDOWN_ALREADY_ACTIVE",
+            f"Vehicle '{vehicle.id}' already has an active breakdown awaiting repair and restore.",
+        )
+
     reported_at = payload.reported_at or datetime.now(IST)
     if reported_at.tzinfo is None:
         reported_at = reported_at.replace(tzinfo=IST)
