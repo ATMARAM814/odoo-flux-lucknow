@@ -315,8 +315,7 @@ class OfficeAdapter:
                 out = dict(learner)
                 db_l = self._db_learner_dict(learner_id)
                 if db_l:
-                    merged_parents = list(dict.fromkeys((out.get("linkedParentUserIds") or []) + (db_l.get("linkedParentUserIds") or [])))
-                    out["linkedParentUserIds"] = merged_parents
+                    out["linkedParentUserIds"] = db_l.get("linkedParentUserIds") or []
                 return out
             db_l = self._db_learner_dict(learner_id)
             if db_l:
@@ -367,8 +366,7 @@ class OfficeAdapter:
                         if not db_l:
                             continue
                         if l.id in by_id:
-                            merged = list(dict.fromkeys((by_id[l.id].get("linkedParentUserIds") or []) + db_l["linkedParentUserIds"]))
-                            by_id[l.id]["linkedParentUserIds"] = merged
+                            by_id[l.id]["linkedParentUserIds"] = db_l["linkedParentUserIds"]
                         else:
                             by_id[l.id] = db_l
                 finally:

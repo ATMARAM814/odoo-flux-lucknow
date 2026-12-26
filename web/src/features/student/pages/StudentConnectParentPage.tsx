@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, Send, UserCheck } from 'lucide-react';
+import { Search, Send, Trash2, UserCheck } from 'lucide-react';
 import { useAuth } from '../../../shared/auth';
 import { studentApi } from '../studentApi';
 
@@ -28,6 +28,7 @@ export function StudentConnectParentPage() {
   const [searchingParents, setSearchingParents] = useState(false);
   const [relationship, setRelationship] = useState('Guardian');
   const [sendingTo, setSendingTo] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [parentLinks, setParentLinks] = useState<ParentLinkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +82,21 @@ export function StudentConnectParentPage() {
       setError(err.message || 'Failed to send request');
     } finally {
       setSendingTo(null);
+    }
+  };
+
+  const handleRemoveParent = async (link: ParentLinkItem) => {
+    setRemovingId(link.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await studentApi.removeParentLink(link.id);
+      setNotice(`Removed ${link.parentName}. They can no longer view your progress or documents.`);
+      setParentLinks((prev) => prev.filter((item) => item.id !== link.id));
+    } catch (err: any) {
+      setError(err.message || 'Failed to remove parent');
+    } finally {
+      setRemovingId(null);
     }
   };
 
@@ -200,15 +216,27 @@ export function StudentConnectParentPage() {
                     </p>
                     <p className="text-xs text-slate-500">{pl.parentPhone || pl.parentUserId}</p>
                   </div>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      pl.verified
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                        : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                    }`}
-                  >
-                    {pl.verified ? 'Connected' : 'Pending Approval'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        pl.verified
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                          : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                      }`}
+                    >
+                      {pl.verified ? 'Connected' : 'Pending Approval'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={removingId === pl.id}
+                      onClick={() => handleRemoveParent(pl)}
+                      title="Remove parent access"
+                      className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-800/60 dark:bg-rose-950/30 dark:text-rose-300"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {removingId === pl.id ? 'Removing...' : 'Remove'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

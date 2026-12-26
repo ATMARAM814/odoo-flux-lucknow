@@ -142,6 +142,10 @@ export const studentApi = {
       method: 'POST',
       body: JSON.stringify({ parentUserId, relationshipLabel }),
     }),
+  removeParentLink: (linkId: string) =>
+    apiRequest<{ status: string; id: string }>(`/office/parent-links/${encodeURIComponent(linkId)}`, {
+      method: 'DELETE',
+    }),
 
   // --- Operations Module (reused directly) ---
   getUsage: opsApi.getUsage,
