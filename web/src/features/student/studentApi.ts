@@ -89,6 +89,39 @@ export const studentApi = {
       body: JSON.stringify(body),
       idempotencyKey,
     }),
+  createRazorpayOrder: (invoiceId: string, amountPaise: number, idempotencyKey: string) =>
+    apiRequest<{
+      keyId: string;
+      orderId: string;
+      amountPaise: number;
+      currency: string;
+      mode: string;
+      invoiceId: string;
+      invoiceNumber: string;
+      learnerName: string;
+      learnerEmail?: string | null;
+      learnerPhone?: string | null;
+      businessName: string;
+    }>('/office/payments/razorpay/create-order', {
+      method: 'POST',
+      body: JSON.stringify({ invoiceId, amountPaise }),
+      idempotencyKey,
+    }),
+  verifyRazorpayPayment: (body: {
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }) =>
+    apiRequest<{
+      status: string;
+      duplicate?: boolean;
+      message?: string;
+      payment?: any;
+      invoice?: Invoice;
+    }>('/office/payments/razorpay/verify', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 
   // --- Operations Module (reused directly) ---
   getUsage: opsApi.getUsage,

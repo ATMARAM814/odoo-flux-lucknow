@@ -1,9 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, CreditCard, Printer } from 'lucide-react';
+import { CheckCircle2, CreditCard, Printer, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../../shared/auth';
 import { formatINR, formatShortDate, labelize, studentApi } from '../studentApi';
 import type { Invoice } from '../../office/types';
 import type { StudentBalance } from '../studentApi';
+
+declare global {
+  interface Window {
+    Razorpay?: any;
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true));
+      existing.addEventListener('error', () => resolve(false));
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export function StudentPaymentsPage() {
   const { user } = useAuth();
@@ -13,8 +40,6 @@ export function StudentPaymentsPage() {
   const [selected, setSelected] = useState<Invoice | null>(null);
   const [payTarget, setPayTarget] = useState<Invoice | null>(null);
   const [payAmount, setPayAmount] = useState('');
-  const [payMethod, setPayMethod] = useState<'upi' | 'card' | 'cash'>('upi');
-  const [payRef, setPayRef] = useState('');
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -38,48 +63,121 @@ export function StudentPaymentsPage() {
 
   const handlePaySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payTarget) return;
-    const rupees = Number(payAmount);
-    if (!Number.isFinite(rupees) || rupees <= 0) {
-      setError('Please enter a valid payment amount greater than ₹0.');
+    if (!payTarget || paying) return;
+
+    const trimmed = payAmount.trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+      setError('Please enter a valid rupee amount (up to 2 decimal places).');
       return;
     }
-    const amountPaise = Math.round(rupees * 100);
+    const amountPaise = Math.round(Number(trimmed) * 100);
+    if (amountPaise < 100) {
+      setError('Minimum payment amount for Razorpay is ₹1.00.');
+      return;
+    }
     if (amountPaise > payTarget.duePaise) {
       setError(`Amount cannot exceed pending due of ${formatINR(payTarget.duePaise)}.`);
       return;
     }
+
     setPaying(true);
     setError(null);
     setNotice(null);
+
     try {
-      const p = await studentApi.payInvoice(
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        setError('Could not load Razorpay Checkout SDK. Please check your internet connection.');
+        setPaying(false);
+        return;
+      }
+
+      const order = await studentApi.createRazorpayOrder(
         payTarget.id,
-        {
-          amountPaise,
-          method: payMethod,
-          reference: payRef.trim() || undefined,
-        },
-        `student-pay-${payTarget.id}-${Date.now()}`,
+        amountPaise,
+        `rzp-${payTarget.id}-${amountPaise}-${Date.now()}`,
       );
-      setPayTarget(null);
-      setPayRef('');
-      setNotice(`Payment of ${formatINR(p.amountPaise)} confirmed (Demo Checkout) — Receipt ${p.receiptNumber}.`);
-      load();
+
+      const options = {
+        key: order.keyId,
+        amount: order.amountPaise,
+        currency: order.currency,
+        name: order.businessName || 'FirstGear Driving School',
+        description: `Invoice ${order.invoiceNumber} (Test Mode)`,
+        order_id: order.orderId,
+        prefill: {
+          name: order.learnerName || user?.name || '',
+          email: order.learnerEmail || user?.email || '',
+          contact: order.learnerPhone || '',
+        },
+        theme: { color: '#0d9488' },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const verification = await studentApi.verifyRazorpayPayment({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            setPayTarget(null);
+            if (verification.status === 'captured') {
+              const receiptNo = verification.payment?.receiptNumber || response.razorpay_payment_id;
+              setNotice(
+                `Payment verified & recorded (Razorpay Test Mode): ${formatINR(order.amountPaise)} · Receipt ${receiptNo}.`,
+              );
+            } else if (verification.status === 'pending_capture') {
+              setNotice(
+                verification.message ||
+                  'Payment is authorized and awaiting capture confirmation from Razorpay.',
+              );
+            } else {
+              setNotice(verification.message || 'Payment verification completed.');
+            }
+            load();
+          } catch (err: any) {
+            setError(err?.message || 'Payment signature verification failed. Please contact the office.');
+            setPayTarget(null);
+            load();
+          } finally {
+            setPaying(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPaying(false);
+            setError('Razorpay checkout was cancelled. No payment was recorded.');
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (resp: any) => {
+        setPaying(false);
+        const desc = resp?.error?.description || 'Payment failed in Razorpay Checkout.';
+        setError(`Payment failed: ${desc}`);
+      });
+      rzp.open();
     } catch (err: any) {
-      setError(err.message);
-    } finally {
+      setError(err?.message || 'Could not initialize Razorpay payment.');
       setPaying(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-navy-900 dark:text-white">Payments & Invoices</h1>
-        <p className="text-sm text-slate-500">
-          View itemized school charges, GST, separate government RTO fees, and pay pending installments securely.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold text-navy-900 dark:text-white">Payments & Invoices</h1>
+          <p className="text-sm text-slate-500">
+            View itemized school charges, GST, separate government RTO fees, and pay full or partial installments securely.
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
+          <ShieldCheck className="h-3.5 w-3.5" /> Razorpay Test Mode
+        </span>
       </div>
 
       {error && <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
@@ -121,6 +219,7 @@ export function StudentPaymentsPage() {
                 <th className="px-4 py-3 text-right">GST</th>
                 <th className="px-4 py-3 text-right">Govt Fee</th>
                 <th className="px-4 py-3 text-right">Total</th>
+                <th className="px-4 py-3 text-right">Paid</th>
                 <th className="px-4 py-3 text-right">Due</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Actions</th>
@@ -135,6 +234,7 @@ export function StudentPaymentsPage() {
                   <td className="px-4 py-3 text-right tabular-nums">{formatINR(inv.gstPaise)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-teal-600">{formatINR(inv.govtFeePaise)}</td>
                   <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatINR(inv.totalPaise)}</td>
+                  <td className="px-4 py-3 text-right text-emerald-600 tabular-nums">{formatINR(inv.paidPaise)}</td>
                   <td className={`px-4 py-3 text-right font-bold tabular-nums ${inv.duePaise > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                     {formatINR(inv.duePaise)}
                   </td>
@@ -149,10 +249,9 @@ export function StudentPaymentsPage() {
                         <button
                           onClick={() => {
                             setPayTarget(inv);
-                            setPayAmount(String(inv.duePaise / 100));
-                            setPayMethod('upi');
-                            setPayRef('');
+                            setPayAmount(String((inv.duePaise / 100).toFixed(2).replace(/\.00$/, '')));
                             setError(null);
+                            setNotice(null);
                           }}
                           className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700"
                         >
@@ -174,24 +273,26 @@ export function StudentPaymentsPage() {
         )}
       </div>
 
-      {/* Pay Now Modal (Demo Checkout) */}
+      {/* Razorpay Amount Modal */}
       {payTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
           <form
             onSubmit={handlePaySubmit}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-900 space-y-4"
+            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-900"
           >
             <div>
               <h3 className="text-lg font-bold text-navy-900 dark:text-white">
                 Pay Invoice {payTarget.invoiceNumber}
               </h3>
               <p className="mt-1 text-xs text-slate-500">
-                Pending Due: <strong className="text-rose-600">{formatINR(payTarget.duePaise)}</strong> · Demo payment mode (no real bank charge).
+                Total: <strong>{formatINR(payTarget.totalPaise)}</strong> · Paid:{' '}
+                <strong className="text-emerald-600">{formatINR(payTarget.paidPaise)}</strong> · Due:{' '}
+                <strong className="text-rose-600">{formatINR(payTarget.duePaise)}</strong>
               </p>
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Amount to Pay (₹)
+                Installment Amount (₹) — full or partial
               </label>
               <input
                 type="number"
@@ -203,36 +304,35 @@ export function StudentPaymentsPage() {
                 onChange={(e) => setPayAmount(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
               />
+              <div className="mt-1.5 flex gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setPayAmount(String((payTarget.duePaise / 100).toFixed(2).replace(/\.00$/, '')))}
+                  className="rounded border border-slate-200 px-2 py-0.5 hover:bg-slate-50"
+                >
+                  Full ({formatINR(payTarget.duePaise)})
+                </button>
+                {payTarget.duePaise >= 200 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPayAmount(String((Math.floor(payTarget.duePaise / 2) / 100).toFixed(2).replace(/\.00$/, '')))
+                    }
+                    className="rounded border border-slate-200 px-2 py-0.5 hover:bg-slate-50"
+                  >
+                    Half ({formatINR(Math.floor(payTarget.duePaise / 2))})
+                  </button>
+                )}
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Payment Method
-              </label>
-              <select
-                value={payMethod}
-                onChange={(e) => setPayMethod(e.target.value as 'upi' | 'card' | 'cash')}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
-              >
-                <option value="upi">UPI</option>
-                <option value="card">Card</option>
-                <option value="cash">Cash (Office Counter)</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Transaction Reference (optional)
-              </label>
-              <input
-                value={payRef}
-                onChange={(e) => setPayRef(e.target.value)}
-                placeholder="e.g., UPI/123456"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-navy-700 dark:bg-navy-800"
-              />
-            </div>
+            <p className="rounded-lg bg-teal-50 px-3 py-2 text-[11px] text-teal-800">
+              You will be redirected to <strong>Razorpay Standard Checkout (Test Mode)</strong>. No real money is charged.
+            </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setPayTarget(null)}
+                disabled={paying}
                 className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold"
               >
                 Cancel
@@ -242,7 +342,7 @@ export function StudentPaymentsPage() {
                 disabled={paying}
                 className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
               >
-                {paying ? 'Processing...' : `Pay ${payAmount ? `₹${payAmount}` : ''}`}
+                {paying ? 'Opening Checkout...' : `Proceed to Razorpay`}
               </button>
             </div>
           </form>
@@ -293,18 +393,24 @@ export function StudentPaymentsPage() {
               <div className="mt-5 border-t pt-3">
                 <p className="mb-1.5 text-xs font-semibold text-navy-900">Payment Receipts</p>
                 {selected.payments.map((p) => (
-                  <div key={p.id} className="flex justify-between text-xs text-slate-600">
-                    <span>{p.receiptNumber} · {p.method.toUpperCase()} {p.reference ? `(${p.reference})` : ''}</span>
+                  <div key={p.id} className="flex justify-between py-0.5 text-xs text-slate-600">
+                    <span>
+                      {p.receiptNumber} · {formatShortDate(p.receivedAt)} ·{' '}
+                      <strong>{p.method === 'razorpay' ? 'RAZORPAY (Test)' : p.method.toUpperCase()}</strong>
+                      {p.reference ? ` (${p.reference})` : ''}
+                    </span>
                     <span className="tabular-nums">{formatINR(p.amountPaise)}</span>
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="mt-5 flex justify-end gap-2">
-              <button onClick={() => setSelected(null)} className="rounded-lg border px-4 py-2 text-xs font-semibold">Close</button>
-              <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white">
-                <Printer className="h-3.5 w-3.5" /> Print Invoice
+            <div className="mt-6 flex justify-end gap-2">
+              <button onClick={() => setSelected(null)} className="rounded-lg border border-slate-200 px-4 py-1.5 text-xs font-medium">
+                Close
+              </button>
+              <button onClick={() => window.print()} className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white">
+                <Printer className="h-3.5 w-3.5" /> Print Receipt
               </button>
             </div>
           </div>

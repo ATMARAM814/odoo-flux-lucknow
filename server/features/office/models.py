@@ -326,3 +326,29 @@ class IdempotencyRecord(OfficeBase):
     status_code = Column(Integer, nullable=False)
     response_json = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class RazorpayOrder(OfficeBase):
+    """Tracks Razorpay Test Mode payment attempts against an existing invoice."""
+    __tablename__ = "office_razorpay_orders"
+    __table_args__ = (
+        CheckConstraint("amount_paise >= 100", name="ck_office_rzp_order_min_amt"),
+        UniqueConstraint("razorpay_order_id", name="uq_office_rzp_order_id"),
+        UniqueConstraint("razorpay_payment_id", name="uq_office_rzp_payment_id"),
+        UniqueConstraint("idempotency_key", name="uq_office_rzp_idem"),
+    )
+
+    id = Column(String(32), primary_key=True)
+    razorpay_order_id = Column(String(64), nullable=False, index=True)
+    razorpay_payment_id = Column(String(64), nullable=True, index=True)
+    invoice_id = Column(String(32), ForeignKey("office_invoices.id", ondelete="RESTRICT"), nullable=False, index=True)
+    learner_id = Column(String(32), ForeignKey("office_learners.id", ondelete="RESTRICT"), nullable=False, index=True)
+    amount_paise = Column(Integer, nullable=False)
+    currency = Column(String(8), nullable=False, default="INR")
+    status = Column(String(32), nullable=False, default="created")  # created | authorized | captured | failed | reconciled
+    mode = Column(String(16), nullable=False, default="test")
+    idempotency_key = Column(String(128), nullable=True)
+    payment_id = Column(String(32), ForeignKey("office_payments.id", ondelete="SET NULL"), nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
