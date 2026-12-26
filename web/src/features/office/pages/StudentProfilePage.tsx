@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Check, FileUp, ShieldCheck, UserCheck } from "lucide-react";
+import { useAuth } from "../../../shared/auth";
 import { officeApi } from "../api";
 import type { LearnerOverview } from "../types";
 import { formatDate, formatINR, formatLabel } from "../utils";
@@ -14,6 +15,8 @@ interface Props {
 }
 
 export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) {
+  const { user } = useAuth();
+  const isParent = user?.role === "parent";
   const [data, setData] = useState<LearnerOverview | null>(null);
   const [tab, setTab] = useState<"profile" | "documents" | "enrollment" | "lessons" | "learning" | "account" | "activity">("profile");
   const [loading, setLoading] = useState(true);
@@ -224,7 +227,8 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
                 </div>
               )}
 
-              <form onSubmit={handleLinkParent} style={{ borderTop: "1px solid var(--fg-border)", paddingTop: 12 }}>
+              {!isParent && (
+                <form onSubmit={handleLinkParent} style={{ borderTop: "1px solid var(--fg-border)", paddingTop: 12 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 650, marginBottom: 8 }}>Link Parent Account</div>
                 <div className="fg-form-grid">
                   <div className="fg-field" style={{ position: "relative" }}>
@@ -314,6 +318,7 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
                   Link Parent
                 </button>
               </form>
+              )}
             </div>
           </div>
         )}
@@ -322,7 +327,15 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
           <div>
             <div className="fg-alert fg-alert-ok" style={{ marginBottom: 16, background: "#effcfb", borderColor: "#90ebe5", color: "#0d6668" }}>
               <span>
-                <strong>Verification View:</strong> Students upload their documents and submit their digital enrollment signature from the <strong>Student Portal → Documents</strong>. Review, preview/download, and verify or reject them below.
+                {isParent ? (
+                  <>
+                    <strong>Read-Only View:</strong> Showing your linked child&apos;s uploaded documents and verification status.
+                  </>
+                ) : (
+                  <>
+                    <strong>Verification View:</strong> Students upload their documents and submit their digital enrollment signature from the <strong>Student Portal → Documents</strong>. Review, preview/download, and verify or reject them below.
+                  </>
+                )}
               </span>
             </div>
 
@@ -335,12 +348,12 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
                     <th>Status</th>
                     <th>Preview / File</th>
                     <th>Verified By</th>
-                    <th>Actions</th>
+                    {!isParent && <th>Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {documents.length === 0 ? (
-                    <tr><td colSpan={6} className="fg-empty">No documents uploaded yet.</td></tr>
+                    <tr><td colSpan={isParent ? 5 : 6} className="fg-empty">No documents uploaded yet.</td></tr>
                   ) : documents.map((d) => (
                     <tr key={d.id}>
                       <td>
@@ -371,18 +384,20 @@ export function StudentProfilePage({ learnerId, onBack, onOpenBilling }: Props) 
                         )}
                       </td>
                       <td>{d.verifiedBy || "—"}</td>
-                      <td>
-                        {d.status !== "verified" && (
-                          <div style={{ display: "flex", gap: 6 }}>
-                            <button className="fg-btn fg-btn-primary fg-btn-sm" onClick={() => setVerifyTarget({ id: d.id, title: d.title })}>
-                              <ShieldCheck size={13} /> Sign &amp; Verify
-                            </button>
-                            <button className="fg-btn fg-btn-sm" onClick={() => handleVerify(d.id, "rejected")}>
-                              Reject
-                            </button>
-                          </div>
-                        )}
-                      </td>
+                      {!isParent && (
+                        <td>
+                          {d.status !== "verified" && (
+                            <div style={{ display: "flex", gap: 6 }}>
+                              <button className="fg-btn fg-btn-primary fg-btn-sm" onClick={() => setVerifyTarget({ id: d.id, title: d.title })}>
+                                <ShieldCheck size={13} /> Sign &amp; Verify
+                              </button>
+                              <button className="fg-btn fg-btn-sm" onClick={() => handleVerify(d.id, "rejected")}>
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

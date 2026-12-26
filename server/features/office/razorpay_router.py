@@ -37,6 +37,12 @@ class RazorpayVerifyRequest(BaseModel):
 
 
 def _get_razorpay_config() -> tuple[str, str, str]:
+    if not os.getenv("RAZORPAY_KEY_ID") or not os.getenv("RAZORPAY_KEY_SECRET"):
+        try:
+            from dotenv import load_dotenv
+            load_dotenv(override=False)
+        except Exception:
+            pass
     mode = (os.getenv("RAZORPAY_MODE") or "test").strip().lower()
     key_id = (os.getenv("RAZORPAY_KEY_ID") or "").strip()
     key_secret = (os.getenv("RAZORPAY_KEY_SECRET") or "").strip()

@@ -89,6 +89,9 @@ router = APIRouter(prefix="/api/v1/office", tags=["office"])
 from .razorpay_router import razorpay_router  # noqa: E402
 router.include_router(razorpay_router)
 
+from .payroll_router import payroll_router  # noqa: E402
+router.include_router(payroll_router)
+
 ALLOWED_UPLOAD_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -1119,7 +1122,34 @@ def list_invoices(
     if status:
         stmt = stmt.where(Invoice.status == status)
     rows = db.execute(stmt).scalars().all()
-    return [invoice_to_out(db, i) for i in rows]
+    if not rows:
+        return []
+    inv_ids = [i.id for i in rows]
+    learner_ids = list({i.learner_id for i in rows})
+    learners = {
+        l.id: l
+        for l in db.execute(select(Learner).where(Learner.id.in_(learner_ids))).scalars().all()
+    }
+    items_by_inv: dict[str, list[InvoiceItem]] = {}
+    for it in db.execute(
+        select(InvoiceItem).where(InvoiceItem.invoice_id.in_(inv_ids)).order_by(InvoiceItem.created_at)
+    ).scalars().all():
+        items_by_inv.setdefault(it.invoice_id, []).append(it)
+    pays_by_inv: dict[str, list[Payment]] = {}
+    for p in db.execute(
+        select(Payment).where(Payment.invoice_id.in_(inv_ids)).order_by(Payment.received_at)
+    ).scalars().all():
+        pays_by_inv.setdefault(p.invoice_id, []).append(p)
+    return [
+        invoice_to_out(
+            db,
+            i,
+            learner_map=learners,
+            items_override=items_by_inv.get(i.id, []),
+            payments_override=pays_by_inv.get(i.id, []),
+        )
+        for i in rows
+    ]
 
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceOut)

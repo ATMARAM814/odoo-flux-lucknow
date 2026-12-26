@@ -194,9 +194,25 @@ def find_available_slots(
     day_start = parse_hhmm(date_str, f"{settings.operating_start_hour:02d}:00")
     day_end = parse_hhmm(date_str, f"{settings.operating_end_hour:02d}:00")
 
-    # Pre-load day's lessons and leaves once for fast scheduling
+    # Pre-load day's lessons, leaves, AND active shifts once to eliminate N+1 queries
     day_start_utc = to_utc_naive(day_start)
     day_end_utc = to_utc_naive(day_end)
+    dow = day_start.weekday()
+    ins_ids = [ins.id for ins in instructors]
+    all_shifts = (
+        db.query(InstructorShift)
+        .filter(
+            InstructorShift.instructor_id.in_(ins_ids),
+            InstructorShift.day_of_week == dow,
+            InstructorShift.is_active.is_(True),
+        )
+        .all()
+    )
+    shifts_by_ins: dict[str, list[tuple[datetime, datetime, str]]] = {}
+    for sh in all_shifts:
+        shifts_by_ins.setdefault(sh.instructor_id, []).append(
+            (parse_hhmm(date_str, sh.start_time), parse_hhmm(date_str, sh.end_time), sh.shift_type)
+        )
     booked_lessons = (
         db.query(Lesson)
         .filter(
@@ -236,7 +252,10 @@ def find_available_slots(
 
         free_instructors = []
         for ins in instructors:
-            shift_type = instructor_has_shift(db, ins.id, cursor, slot_end)
+            shift_type = next(
+                (st for sh_start, sh_end, st in shifts_by_ins.get(ins.id, ()) if cursor >= sh_start and slot_end <= sh_end),
+                None,
+            )
             if not shift_type:
                 continue
             if any(lv.instructor_id == ins.id and lv.start_dt < e_utc and lv.end_dt > s_utc for lv in leaves):

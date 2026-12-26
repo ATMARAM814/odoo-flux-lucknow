@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from '../../shared/auth'
 import { InstructorsPage } from './pages/InstructorsPage'
 import { InstructorDashboardPage } from './pages/InstructorDashboardPage'
+import { InstructorEarningsPage } from './pages/InstructorEarningsPage'
 import { InstructorProfilePage } from './pages/InstructorProfilePage'
 import { TimetablePage } from './pages/TimetablePage'
 import { MyLessonsPage } from './pages/MyLessonsPage'
@@ -29,6 +30,7 @@ export const OperationsRouter: React.FC = () => {
       <Routes>
         <Route path="/" element={<Navigate to={defaultPath} replace />} />
         <Route path="my-dashboard" element={<InstructorDashboardPage />} />
+        <Route path="my-earnings" element={<InstructorEarningsPage />} />
         <Route path="profile" element={<InstructorProfilePage />} />
         <Route path="instructors" element={<InstructorsPage />} />
         <Route path="calendar" element={<TimetablePage />} />

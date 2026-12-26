@@ -352,3 +352,98 @@ class RazorpayOrder(OfficeBase):
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+
+# --- Instructor Payroll Tables (reuse Operations instructors/lessons via IDs) ---
+class InstructorRateHistory(OfficeBase):
+    __tablename__ = "office_payroll_rate_history"
+    __table_args__ = (
+        CheckConstraint("new_rate_paise >= 0", name="ck_office_payroll_rate_nonneg"),
+    )
+
+    id = Column(String(32), primary_key=True)
+    instructor_id = Column(String(32), nullable=False, index=True)
+    old_rate_paise = Column(Integer, nullable=False, default=0)
+    new_rate_paise = Column(Integer, nullable=False)
+    effective_date = Column(Date, nullable=False, index=True)
+    changed_by = Column(String(64), nullable=False)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class InstructorLessonEarning(OfficeBase):
+    __tablename__ = "office_payroll_lesson_earnings"
+    __table_args__ = (
+        UniqueConstraint("lesson_id", name="uq_office_payroll_earning_lesson"),
+        CheckConstraint("actual_minutes > 0", name="ck_office_payroll_earning_min_pos"),
+        CheckConstraint("earnings_paise >= 0", name="ck_office_payroll_earning_nonneg"),
+    )
+
+    id = Column(String(32), primary_key=True)
+    lesson_id = Column(String(64), nullable=False, index=True)
+    instructor_id = Column(String(32), nullable=False, index=True)
+    learner_id = Column(String(32), nullable=True, index=True)
+    lesson_date = Column(Date, nullable=False, index=True)
+    kind = Column(String(32), nullable=False, default="road")
+    actual_minutes = Column(Integer, nullable=False)
+    hourly_rate_paise_snapshot = Column(Integer, nullable=False)
+    earnings_paise = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class InstructorPayment(OfficeBase):
+    __tablename__ = "office_payroll_payments"
+    __table_args__ = (
+        CheckConstraint("amount_paise > 0", name="ck_office_payroll_pay_amt_pos"),
+        UniqueConstraint("reference_number", name="uq_office_payroll_pay_ref"),
+        UniqueConstraint("provider_payout_id", name="uq_office_payroll_pay_provider"),
+        UniqueConstraint("idempotency_key", name="uq_office_payroll_pay_idem"),
+    )
+
+    id = Column(String(32), primary_key=True)
+    reference_number = Column(String(64), nullable=False, index=True)
+    instructor_id = Column(String(32), nullable=False, index=True)
+    amount_paise = Column(Integer, nullable=False)
+    method = Column(String(32), nullable=False, default="simulated_bank")
+    # simulated_bank | simulated_upi | razorpayx_test | bank_transfer
+    mode = Column(String(24), nullable=False, default="simulated")  # simulated | razorpayx_test
+    status = Column(String(24), nullable=False, default="paid", index=True)
+    # pending | processing | paid | failed | reversed
+    provider_payout_id = Column(String(80), nullable=True, index=True)
+    masked_account = Column(String(64), nullable=False, default="HDFC •••• ••0021")
+    payment_date = Column(Date, nullable=False, index=True)
+    paid_by = Column(String(64), nullable=False)
+    idempotency_key = Column(String(128), nullable=True)
+    notes = Column(Text, nullable=True)
+    failure_reason = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+    allocations = relationship("InstructorPaymentAllocation", back_populates="payment", cascade="all, delete-orphan")
+
+
+class InstructorPaymentAllocation(OfficeBase):
+    __tablename__ = "office_payroll_allocations"
+    __table_args__ = (
+        CheckConstraint("allocated_paise > 0", name="ck_office_payroll_alloc_pos"),
+    )
+
+    id = Column(String(32), primary_key=True)
+    payment_id = Column(String(32), ForeignKey("office_payroll_payments.id", ondelete="CASCADE"), nullable=False, index=True)
+    earning_id = Column(String(32), ForeignKey("office_payroll_lesson_earnings.id", ondelete="CASCADE"), nullable=False, index=True)
+    allocated_paise = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    payment = relationship("InstructorPayment", back_populates="allocations")
+
+
+class PayrollAuditLog(OfficeBase):
+    __tablename__ = "office_payroll_audit_logs"
+
+    id = Column(String(32), primary_key=True)
+    instructor_id = Column(String(32), nullable=False, index=True)
+    action = Column(String(48), nullable=False)
+    # rate_updated | payout_initiated | payout_paid | payout_failed | payout_reversed | earnings_synced
+    actor_user_id = Column(String(64), nullable=False)
+    details_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
