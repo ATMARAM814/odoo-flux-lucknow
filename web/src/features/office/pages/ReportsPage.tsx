@@ -1,233 +1,423 @@
-import React, { useEffect, useState } from "react";
-import { Download, Printer } from "lucide-react";
-import { officeApi } from "../api";
-import type { OwnerReport } from "../types";
-import { downloadCsv, formatINR, formatLabel } from "../utils";
-import { BarChart } from "../components/BarChart";
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarDays,
+  Car,
+  CheckCircle2,
+  CreditCard,
+  RefreshCw,
+  TrendingDown,
+  TrendingUp,
+  UserCheck,
+  UserPlus,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { apiRequest } from '../../../shared/api';
+import { formatDate } from '../../../shared/types';
+import { formatINR } from '../utils';
 
-export function ReportsPage({ onOpenLearner }: { onOpenLearner: (id: string) => void }) {
-  const [period, setPeriod] = useState("month");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-  const [report, setReport] = useState<OwnerReport | null>(null);
+interface OwnerSummary {
+  period: string;
+  fromDate: string;
+  toDate: string;
+  timezone: string;
+  kpis: {
+    totalRevenueCollectedPaise: number;
+    testModeRevenuePaise: number;
+    schoolBilledPaise: number;
+    totalOperatingExpensesPaidPaise: number;
+    netOperatingCashBalancePaise: number;
+    outstandingStudentFeesPaise: number;
+    unpaidLearnersCount: number;
+    activeStudentsCount: number;
+    newEnrollmentsCount: number;
+  };
+  charts: {
+    revenueVsExpenses: Array<{ date: string; revenuePaise: number; expensePaise: number }>;
+    revenueByCourse: Array<{ courseCode: string; courseName: string; amountPaise: number }>;
+  };
+  todaysOperations: {
+    date: string;
+    scheduledLessons: number;
+    completedLessons: number;
+    availableVehicles: number;
+    availableInstructors: number;
+  };
+  alerts: Array<{
+    key: string;
+    title: string;
+    count: number;
+    detail: string;
+    severity: 'high' | 'medium' | 'ok';
+    href: string;
+  }>;
+}
+
+type PeriodKey = 'today' | 'week' | 'month' | 'custom';
+
+export function ReportsPage({ onOpenLearner: _onOpenLearner }: { onOpenLearner?: (id: string) => void }) {
+  const [period, setPeriod] = useState<PeriodKey>('month');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [data, setData] = useState<OwnerSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = async (p = period, f = fromDate, t = toDate) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params: Record<string, string> = { period: p };
-      if (p === "custom" && f && t) {
-        params.from = f;
-        params.to = t;
+  const load = useCallback(
+    async (p: PeriodKey = period, f = fromDate, t = toDate, noCache = false) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const qs = new URLSearchParams({ period: p });
+        if (p === 'custom' && f && t) {
+          qs.set('from', f);
+          qs.set('to', t);
+        }
+        const res = await apiRequest<OwnerSummary>(`/support/admin/owner-summary?${qs.toString()}`, {
+          noCache,
+        });
+        setData(res);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Unable to load owner dashboard summary.');
+      } finally {
+        setLoading(false);
       }
-      setReport(await officeApi.getOwnerReport(params));
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [period, fromDate, toDate]
+  );
 
   useEffect(() => {
-    if (period !== "custom") load(period);
-  }, [period]);
+    if (period !== 'custom') {
+      load(period);
+    }
+  }, [period, load]);
 
-  const exportCsv = () => {
-    if (!report) return;
-    downloadCsv(
-      `firstgear-owner-report-${report.fromDate}-to-${report.toDate}.csv`,
-      ["Metric", "Value"],
-      [
-        ["Period", `${report.fromDate} to ${report.toDate}`],
-        ["Total Enquiries", report.totalEnquiries],
-        ["Converted Enquiries", report.convertedEnquiries],
-        ["Conversion Rate (%)", report.conversionRatePercent ?? "N/A"],
-        ["Active Learners", report.activeLearners],
-        ["New Enrollments", report.newEnrollments],
-        ["School Income Billed (INR)", (report.schoolIncomeBilledPaise / 100).toFixed(2)],
-        ["GST Billed (INR)", (report.gstBilledPaise / 100).toFixed(2)],
-        ["Govt Pass-Through Fees (INR)", (report.govtFeePassThroughPaise / 100).toFixed(2)],
-        ["Total Collected (INR)", (report.totalCollectedPaise / 100).toFixed(2)],
-        ["Outstanding Balance (INR)", (report.outstandingBalancePaise / 100).toFixed(2)],
-        ["Instructor Payroll (INR)", (report.instructorPayrollPaise / 100).toFixed(2)],
-        ["Fleet Running Costs (INR)", (report.fleetRunningCostsPaise / 100).toFixed(2)],
-        ["Fleet Breakdowns", report.fleetBreakdownCount],
-        ["First-Attempt Pass Rate (%)", report.firstAttemptPassRatePercent ?? "N/A"],
-      ]
-    );
-  };
+  const trendData = (data?.charts.revenueVsExpenses || []).map((r) => ({
+    label: r.date.slice(5),
+    Revenue: Math.round(r.revenuePaise / 100),
+    Expenses: Math.round(r.expensePaise / 100),
+  }));
+
+  const courseData = (data?.charts.revenueByCourse || []).map((c) => ({
+    name: c.courseName || c.courseCode,
+    Revenue: Math.round(c.amountPaise / 100),
+    rawPaise: c.amountPaise,
+  }));
 
   return (
-    <div>
-      {error && <div className="fg-alert fg-alert-error">{error}</div>}
-      {report && Object.keys(report.peerErrors).length > 0 && (
-        <div className="fg-alert fg-alert-warn">
-          Peer warnings: {Object.entries(report.peerErrors).map(([k, v]) => `${k}: ${v}`).join(" | ")}
-        </div>
-      )}
-
-      <div className="fg-card fg-no-print" style={{ marginBottom: 18, padding: 14 }}>
-        <div className="fg-toolbar" style={{ marginBottom: 0, justifyContent: "space-between" }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            {["today", "week", "month", "custom"].map((p) => (
-              <button key={p} className={`fg-btn fg-btn-sm ${period === p ? "fg-btn-primary" : ""}`} onClick={() => setPeriod(p)}>
-                {formatLabel(p)}
+    <div className="space-y-5">
+      {/* Compact Date Filter Toolbar */}
+      <div className="fg-card" style={{ padding: 14, marginBottom: 0 }}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                ['today', 'Today'],
+                ['week', 'This Week'],
+                ['month', 'This Month'],
+                ['custom', 'Custom Range'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`fg-btn fg-btn-sm ${period === key ? 'fg-btn-primary' : ''}`}
+                onClick={() => setPeriod(key)}
+              >
+                {label}
               </button>
             ))}
-            {period === "custom" && (
+            {period === 'custom' && (
               <>
-                <input className="fg-input" style={{ width: 145 }} type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-                <input className="fg-input" style={{ width: 145 }} type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-                <button className="fg-btn fg-btn-sm fg-btn-primary" onClick={() => load("custom", fromDate, toDate)}>Apply</button>
+                <input
+                  className="fg-input"
+                  style={{ width: 145 }}
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                />
+                <input
+                  className="fg-input"
+                  style={{ width: 145 }}
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="fg-btn fg-btn-sm fg-btn-primary"
+                  disabled={!fromDate || !toDate}
+                  onClick={() => load('custom', fromDate, toDate)}
+                >
+                  Apply
+                </button>
               </>
             )}
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button className="fg-btn fg-btn-sm" onClick={exportCsv} disabled={!report}><Download size={14} /> CSV</button>
-            <button className="fg-btn fg-btn-sm" onClick={() => window.print()} disabled={!report}><Printer size={14} /> Print</button>
+
+          <div className="flex items-center gap-3 text-xs text-slate-500">
+            {data && (
+              <span className="tabular-nums">
+                {formatDate(data.fromDate)} – {formatDate(data.toDate)} (IST)
+              </span>
+            )}
+            <button
+              type="button"
+              className="fg-btn fg-btn-sm"
+              onClick={() => load(period, fromDate, toDate, true)}
+              disabled={loading}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
           </div>
         </div>
       </div>
 
-      {loading || !report ? (
-        <div className="fg-card fg-empty">Loading owner analytics...</div>
-      ) : (
+      {error && (
+        <div className="fg-alert fg-alert-error flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button type="button" className="fg-btn fg-btn-sm" onClick={() => load(period, fromDate, toDate, true)}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading && !data ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="fg-kpi animate-pulse h-28" />
+          ))}
+        </div>
+      ) : data ? (
         <>
-          <div className="fg-grid-4">
+          {/* 1. Six Primary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="fg-kpi">
-              <div className="fg-kpi-label">Collected Revenue</div>
-              <div className="fg-kpi-val" style={{ color: "var(--fg-ok)" }}>{formatINR(report.totalCollectedPaise)}</div>
-              <div className="fg-kpi-sub">School billed: {formatINR(report.schoolIncomeBilledPaise)}</div>
-            </div>
-            <div className="fg-kpi">
-              <div className="fg-kpi-label">Outstanding Balance</div>
-              <div className="fg-kpi-val" style={{ color: "var(--fg-bad)" }}>{formatINR(report.outstandingBalancePaise)}</div>
-              <div className="fg-kpi-sub">{report.unpaidLearners.length} learner(s) with dues</div>
-            </div>
-            <div className="fg-kpi">
-              <div className="fg-kpi-label">Enquiry Conversion</div>
-              <div className="fg-kpi-val">{report.conversionRatePercent != null ? `${report.conversionRatePercent}%` : "—"}</div>
-              <div className="fg-kpi-sub">{report.convertedEnquiries} / {report.totalEnquiries} enquiries</div>
-            </div>
-            <div className="fg-kpi">
-              <div className="fg-kpi-label">First-Attempt Pass Rate</div>
-              <div className="fg-kpi-val" style={{ color: "var(--fg-info)" }}>
-                {report.firstAttemptPassRatePercent != null ? `${report.firstAttemptPassRatePercent}%` : "—"}
+              <div className="flex items-center justify-between">
+                <span className="fg-kpi-label">Total Revenue Collected</span>
+                <TrendingUp className="h-4 w-4 text-emerald-600" />
               </div>
-              <div className="fg-kpi-sub">{report.firstAttemptPassed} / {report.firstAttemptTotal} first attempts</div>
-            </div>
-          </div>
-
-          <div className="fg-grid-4">
-            <div className="fg-kpi">
-              <div className="fg-kpi-label">Active Learners</div>
-              <div className="fg-kpi-val">{report.activeLearners}</div>
-              <div className="fg-kpi-sub">{report.newEnrollments} new in period</div>
-            </div>
-            <div className="fg-kpi">
-              <div className="fg-kpi-label">Govt Fees (Pass-Through)</div>
-              <div className="fg-kpi-val" style={{ color: "var(--fg-info)" }}>{formatINR(report.govtFeePassThroughPaise)}</div>
-              <div className="fg-kpi-sub">Excluded from school income</div>
-            </div>
-            <div className="fg-kpi">
-              <div className="fg-kpi-label">Instructor Payroll</div>
-              <div className="fg-kpi-val">{formatINR(report.instructorPayrollPaise)}</div>
-              <div className="fg-kpi-sub">Completed teaching minutes</div>
-            </div>
-            <div className="fg-kpi">
-              <div className="fg-kpi-label">Fleet Costs & Breakdowns</div>
-              <div className="fg-kpi-val">{formatINR(report.fleetRunningCostsPaise)}</div>
-              <div className="fg-kpi-sub">{report.fleetBreakdownCount} breakdown(s)</div>
-            </div>
-          </div>
-
-          <div className="fg-grid-2" style={{ marginBottom: 18 }}>
-            <div className="fg-card" style={{ marginTop: 0 }}>
-              <div className="fg-card-head"><h3>Income by Course (Excl. Govt Fees)</h3></div>
-              <BarChart
-                items={report.incomeByCourse.map((c) => ({
-                  label: c.courseCode,
-                  value: c.amountPaise,
-                  displayValue: formatINR(c.amountPaise),
-                  color: "#0a8081",
-                }))}
-              />
-            </div>
-
-            <div className="fg-card" style={{ marginTop: 0 }}>
-              <div className="fg-card-head"><h3>Income by Category</h3></div>
-              <BarChart
-                items={report.incomeByCategory.map((c) => ({
-                  label: formatLabel(c.category),
-                  value: c.amountPaise,
-                  displayValue: formatINR(c.amountPaise),
-                  color: "#1f365f",
-                }))}
-              />
-            </div>
-          </div>
-
-          <div className="fg-grid-2">
-            <div className="fg-card" style={{ marginTop: 0 }}>
-              <div className="fg-card-head"><h3>Vehicle Running Costs & Breakdowns</h3></div>
-              <div className="fg-table-wrap">
-                <table className="fg-table">
-                  <thead>
-                    <tr><th>Vehicle</th><th className="num">Fuel</th><th className="num">Service</th><th className="num">Total</th><th className="num">Breakdowns</th></tr>
-                  </thead>
-                  <tbody>
-                    {report.fleetCostsByVehicle.length === 0 ? (
-                      <tr><td colSpan={5} className="fg-empty">No fleet data.</td></tr>
-                    ) : report.fleetCostsByVehicle.map((v) => (
-                      <tr key={v.vehicleId}>
-                        <td style={{ fontWeight: 700 }}>{v.vehicleId}</td>
-                        <td className="num">{formatINR(v.fuelPaise)}</td>
-                        <td className="num">{formatINR(v.servicePaise)}</td>
-                        <td className="num" style={{ fontWeight: 650 }}>{formatINR(v.totalPaise)}</td>
-                        <td className="num">
-                          <span className={`fg-badge ${v.breakdownCount > 0 ? "fg-badge-bad" : "fg-badge-ok"}`}>{v.breakdownCount}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="fg-kpi-val" style={{ color: 'var(--fg-ok)' }}>
+                {formatINR(data.kpis.totalRevenueCollectedPaise)}
+              </div>
+              <div className="fg-kpi-sub">
+                Excl. govt pass-through · Billed: {formatINR(data.kpis.schoolBilledPaise)}
+                {data.kpis.testModeRevenuePaise > 0 && (
+                  <span className="block text-amber-600 mt-0.5">
+                    Includes {formatINR(data.kpis.testModeRevenuePaise)} Razorpay Test Mode
+                  </span>
+                )}
               </div>
             </div>
 
+            <div className="fg-kpi">
+              <div className="flex items-center justify-between">
+                <span className="fg-kpi-label">Total Operating Expenses Paid</span>
+                <TrendingDown className="h-4 w-4 text-rose-600" />
+              </div>
+              <div className="fg-kpi-val" style={{ color: 'var(--fg-bad)' }}>
+                {formatINR(data.kpis.totalOperatingExpensesPaidPaise)}
+              </div>
+              <div className="fg-kpi-sub">Fuel, maintenance &amp; paid instructor payroll</div>
+            </div>
+
+            <div className="fg-kpi">
+              <div className="flex items-center justify-between">
+                <span className="fg-kpi-label">Net Operating Cash Balance</span>
+                <Wallet className="h-4 w-4 text-teal-600" />
+              </div>
+              <div
+                className="fg-kpi-val"
+                style={{
+                  color: data.kpis.netOperatingCashBalancePaise >= 0 ? 'var(--fg-accent)' : 'var(--fg-bad)',
+                }}
+              >
+                {formatINR(data.kpis.netOperatingCashBalancePaise)}
+              </div>
+              <div className="fg-kpi-sub">Collected revenue minus expenses paid (cash flow)</div>
+            </div>
+
+            <div className="fg-kpi">
+              <div className="flex items-center justify-between">
+                <span className="fg-kpi-label">Outstanding Student Fees</span>
+                <CreditCard className="h-4 w-4 text-amber-600" />
+              </div>
+              <div
+                className="fg-kpi-val"
+                style={{
+                  color: data.kpis.outstandingStudentFeesPaise > 0 ? 'var(--fg-bad)' : 'var(--fg-ok)',
+                }}
+              >
+                {formatINR(data.kpis.outstandingStudentFeesPaise)}
+              </div>
+              <div className="fg-kpi-sub">
+                Current snapshot · {data.kpis.unpaidLearnersCount} learner(s) with dues
+              </div>
+            </div>
+
+            <div className="fg-kpi">
+              <div className="flex items-center justify-between">
+                <span className="fg-kpi-label">Active Students</span>
+                <Users className="h-4 w-4 text-navy-700 dark:text-teal-400" />
+              </div>
+              <div className="fg-kpi-val">{data.kpis.activeStudentsCount}</div>
+              <div className="fg-kpi-sub">Current snapshot · Active course enrollments</div>
+            </div>
+
+            <div className="fg-kpi">
+              <div className="flex items-center justify-between">
+                <span className="fg-kpi-label">New Enrollments</span>
+                <UserPlus className="h-4 w-4 text-teal-600" />
+              </div>
+              <div className="fg-kpi-val">{data.kpis.newEnrollmentsCount}</div>
+              <div className="fg-kpi-sub">Selected period ({formatDate(data.fromDate)} – {formatDate(data.toDate)})</div>
+            </div>
+          </div>
+
+          {/* 2. Two Essential Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="fg-card" style={{ marginTop: 0 }}>
-              <div className="fg-card-head"><h3>Unpaid Learners</h3></div>
-              <div className="fg-table-wrap">
-                <table className="fg-table">
-                  <thead>
-                    <tr><th>Learner</th><th>Phone</th><th className="num">Invoices</th><th className="num">Pending Due</th></tr>
-                  </thead>
-                  <tbody>
-                    {report.unpaidLearners.length === 0 ? (
-                      <tr><td colSpan={4} className="fg-empty">All invoices settled!</td></tr>
-                    ) : report.unpaidLearners.map((u) => (
-                      <tr key={u.learnerId}>
-                        <td>
-                          <button
-                            style={{ background: "none", border: "none", padding: 0, color: "var(--fg-info)", cursor: "pointer", fontWeight: 600 }}
-                            onClick={() => onOpenLearner(u.learnerId)}
-                          >
-                            {u.learnerName} ({u.learnerId})
-                          </button>
-                        </td>
-                        <td>{u.phone}</td>
-                        <td className="num">{u.invoiceCount}</td>
-                        <td className="num" style={{ fontWeight: 700, color: "var(--fg-bad)" }}>{formatINR(u.duePaise)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="fg-card-head">
+                <h3>Revenue vs Expenses Over Time</h3>
+                <span className="text-xs text-slate-400">₹ INR · Selected period</span>
+              </div>
+              {trendData.length === 0 ? (
+                <div className="fg-empty">No revenue or expense transactions recorded in this period.</div>
+              ) : (
+                <div className="h-64 w-full px-2 pb-3">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={trendData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(val: number) => `₹${val.toLocaleString('en-IN')}`} />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Bar dataKey="Revenue" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Expenses" fill="#e11d48" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            <div className="fg-card" style={{ marginTop: 0 }}>
+              <div className="fg-card-head">
+                <h3>Revenue by Course</h3>
+                <span className="text-xs text-slate-400">Excl. govt fees · Selected period</span>
+              </div>
+              {courseData.length === 0 ? (
+                <div className="fg-empty">No course invoices recorded in this period.</div>
+              ) : (
+                <div className="h-64 w-full px-2 pb-3">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={courseData} layout="vertical" margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis type="number" tick={{ fontSize: 11 }} />
+                      <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(val: number) => `₹${val.toLocaleString('en-IN')}`} />
+                      <Bar dataKey="Revenue" fill="#1f365f" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 3. Today's Operations + 4. Requires Attention */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="fg-card" style={{ marginTop: 0 }}>
+              <div className="fg-card-head">
+                <h3>Today&apos;s Operations</h3>
+                <span className="text-xs text-slate-400">Current snapshot · {formatDate(data.todaysOperations.date)}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 p-4">
+                <div className="rounded-xl border border-slate-200 dark:border-navy-700 p-3.5 flex items-center gap-3">
+                  <CalendarDays className="h-5 w-5 text-teal-600 shrink-0" />
+                  <div>
+                    <p className="text-xs text-slate-500">Scheduled Lessons</p>
+                    <p className="text-xl font-bold tabular-nums">{data.todaysOperations.scheduledLessons}</p>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-navy-700 p-3.5 flex items-center gap-3">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                  <div>
+                    <p className="text-xs text-slate-500">Completed Lessons</p>
+                    <p className="text-xl font-bold tabular-nums">{data.todaysOperations.completedLessons}</p>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-navy-700 p-3.5 flex items-center gap-3">
+                  <Car className="h-5 w-5 text-navy-700 dark:text-teal-400 shrink-0" />
+                  <div>
+                    <p className="text-xs text-slate-500">Available Vehicles</p>
+                    <p className="text-xl font-bold tabular-nums">{data.todaysOperations.availableVehicles}</p>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-navy-700 p-3.5 flex items-center gap-3">
+                  <UserCheck className="h-5 w-5 text-navy-700 dark:text-teal-400 shrink-0" />
+                  <div>
+                    <p className="text-xs text-slate-500">Available Instructors</p>
+                    <p className="text-xl font-bold tabular-nums">{data.todaysOperations.availableInstructors}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="fg-card" style={{ marginTop: 0 }}>
+              <div className="fg-card-head">
+                <h3>Requires Attention</h3>
+                <span className="text-xs text-slate-400">Priority operational alerts</span>
+              </div>
+              <div className="p-4 space-y-2.5">
+                {data.alerts.length === 0 ? (
+                  <div className="flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3.5 text-sm text-emerald-800 dark:text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>All clear — no urgent alerts right now.</span>
+                  </div>
+                ) : (
+                  data.alerts.map((a) => (
+                    <Link
+                      key={a.key}
+                      to={a.href}
+                      className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition hover:shadow-sm ${
+                        a.severity === 'high'
+                          ? 'border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/30'
+                          : 'border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <AlertTriangle
+                          className={`h-4 w-4 shrink-0 mt-0.5 ${
+                            a.severity === 'high' ? 'text-rose-600' : 'text-amber-600'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-navy-900 dark:text-white truncate">{a.title}</p>
+                          <p className="text-xs text-slate-600 dark:text-slate-300">{a.detail}</p>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                    </Link>
+                  ))
+                )}
               </div>
             </div>
           </div>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

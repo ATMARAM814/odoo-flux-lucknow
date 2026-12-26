@@ -2,9 +2,12 @@ import uuid
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from zoneinfo import ZoneInfo
+
+IST = ZoneInfo("Asia/Kolkata")
 
 from app.core.database import get_db
 from app.core.errors import AppError
@@ -493,3 +496,338 @@ def update_school_settings(
             db.add(SupportSetting(key=key, value=str(val), description="Updated from Admin Dashboard"))
     db.commit()
     return {"updated": len(payload.settings)}
+
+
+def _safe_scalar(db: Session, sql: str, params: dict | None = None, default=0):
+    try:
+        val = db.execute(text(sql), params or {}).scalar()
+        return default if val is None else val
+    except Exception:
+        db.rollback()
+        return default
+
+
+def _resolve_ist_range(period: str, from_str: str | None, to_str: str | None) -> tuple[date, date]:
+    today = datetime.now(IST).date()
+    p = (period or "month").lower()
+    if p == "today":
+        return today, today
+    if p == "week":
+        return today - timedelta(days=today.weekday()), today
+    if p == "custom" and from_str and to_str:
+        try:
+            f = date.fromisoformat(from_str)
+            t = date.fromisoformat(to_str)
+            if f > t:
+                f, t = t, f
+            return f, t
+        except ValueError:
+            pass
+    # Default: This Month (Asia/Kolkata)
+    return today.replace(day=1), today
+
+
+@router.get("/owner-summary")
+def get_owner_summary(
+    period: str = Query(default="month"),
+    from_date: str | None = Query(default=None, alias="from"),
+    to_date: str | None = Query(default=None, alias="to"),
+    db: Session = Depends(get_db),
+    _user: CurrentUser = Depends(require_roles("admin")),
+):
+    """Single aggregated summary API for the simplified Owner Dashboard (Asia/Kolkata)."""
+    start_d, end_d = _resolve_ist_range(period, from_date, to_date)
+    today_ist = datetime.now(IST).date()
+    start_ts = f"{start_d.isoformat()} 00:00:00+05:30"
+    end_ts = f"{end_d.isoformat()} 23:59:59+05:30"
+    today_start = f"{today_ist.isoformat()} 00:00:00+05:30"
+    today_end = f"{today_ist.isoformat()} 23:59:59+05:30"
+    p_range = {"start": start_ts, "end": end_ts, "d_start": start_d, "d_end": end_d}
+
+    # --- 1. Period financial KPIs (integer paise, govt pass-through excluded from revenue) ---
+    # School revenue collected = payments attributed to non-govt share of their invoice
+    pay_rows = _safe_rows_params(
+        db,
+        """
+        SELECT p.amount_paise, p.received_at, p.method,
+               COALESCE(i.total_paise, 0) AS inv_total,
+               COALESCE(i.govt_fee_paise, 0) AS inv_govt
+        FROM office_payments p
+        LEFT JOIN office_invoices i ON i.id = p.invoice_id
+        WHERE p.received_at >= :start AND p.received_at <= :end
+          AND (i.status IS NULL OR i.status != 'void')
+        """,
+        p_range,
+    )
+    revenue_collected = 0
+    test_mode_collected = 0
+    trend_map: dict[str, dict[str, int]] = defaultdict(lambda: {"revenuePaise": 0, "expensePaise": 0})
+
+    for pr in pay_rows:
+        amt = int(pr.get("amount_paise") or 0)
+        inv_total = int(pr.get("inv_total") or 0)
+        inv_govt = int(pr.get("inv_govt") or 0)
+        if inv_total > 0 and inv_govt > 0:
+            school_amt = int(round(amt * max(0, inv_total - inv_govt) / inv_total))
+        else:
+            school_amt = amt
+        revenue_collected += school_amt
+        if str(pr.get("method") or "").lower() == "razorpay":
+            test_mode_collected += school_amt
+        bucket = str(pr.get("received_at") or "")[:10]
+        if len(bucket) == 10:
+            trend_map[bucket]["revenuePaise"] += school_amt
+
+    school_billed = int(
+        _safe_scalar(
+            db,
+            """
+            SELECT COALESCE(SUM(total_paise - govt_fee_paise), 0)
+            FROM office_invoices
+            WHERE status != 'void' AND issue_date >= :d_start AND issue_date <= :d_end
+            """,
+            p_range,
+            0,
+        )
+    )
+
+    # Operating expenses paid in period: fuel + maintenance + paid instructor payroll
+    fuel_rows = _safe_rows_params(
+        db,
+        """
+        SELECT entry_date, COALESCE(total_cost_paise, 0) AS cost
+        FROM support_fuel_logs
+        WHERE entry_date >= :d_start AND entry_date <= :d_end
+        """,
+        p_range,
+    )
+    maint_rows = _safe_rows_params(
+        db,
+        """
+        SELECT scheduled_date, COALESCE(cost_paise, 0) AS cost
+        FROM support_maintenance_records
+        WHERE scheduled_date >= :d_start AND scheduled_date <= :d_end
+        """,
+        p_range,
+    )
+    payroll_rows = _safe_rows_params(
+        db,
+        """
+        SELECT paid_at, created_at, COALESCE(amount_paise, 0) AS cost
+        FROM office_payroll_payments
+        WHERE status = 'paid'
+          AND COALESCE(paid_at, created_at) >= :start
+          AND COALESCE(paid_at, created_at) <= :end
+        """,
+        p_range,
+    )
+    expenses_paid = 0
+    for fr in fuel_rows:
+        c = int(fr.get("cost") or 0)
+        expenses_paid += c
+        bucket = str(fr.get("entry_date") or "")[:10]
+        if len(bucket) == 10:
+            trend_map[bucket]["expensePaise"] += c
+    for mr in maint_rows:
+        c = int(mr.get("cost") or 0)
+        expenses_paid += c
+        bucket = str(mr.get("scheduled_date") or "")[:10]
+        if len(bucket) == 10:
+            trend_map[bucket]["expensePaise"] += c
+    for pr in payroll_rows:
+        c = int(pr.get("cost") or 0)
+        expenses_paid += c
+        bucket = str(pr.get("paid_at") or pr.get("created_at") or "")[:10]
+        if len(bucket) == 10:
+            trend_map[bucket]["expensePaise"] += c
+
+    net_cash_balance = revenue_collected - expenses_paid
+
+    # --- 2. Current snapshot KPIs ---
+    outstanding_fees = int(
+        _safe_scalar(
+            db,
+            "SELECT COALESCE(SUM(due_paise), 0) FROM office_invoices WHERE status IN ('unpaid', 'partial') AND due_paise > 0",
+        )
+    )
+    unpaid_learners = int(
+        _safe_scalar(
+            db,
+            "SELECT COUNT(DISTINCT learner_id) FROM office_invoices WHERE status IN ('unpaid', 'partial') AND due_paise > 0",
+        )
+    )
+    active_students = int(
+        _safe_scalar(
+            db,
+            "SELECT COUNT(DISTINCT learner_id) FROM office_enrollments WHERE status = 'active'",
+        )
+    )
+    new_enrollments = int(
+        _safe_scalar(
+            db,
+            "SELECT COUNT(*) FROM office_enrollments WHERE enrolled_on >= :d_start AND enrolled_on <= :d_end",
+            p_range,
+        )
+    )
+
+    # --- 3. Revenue by Course (period, excl. govt fees) ---
+    course_rows = _safe_rows_params(
+        db,
+        """
+        SELECT COALESCE(e.course_code, 'OTHER') AS course_code,
+               COALESCE(e.course_name_snapshot, 'Other') AS course_name,
+               COALESCE(SUM(i.total_paise - i.govt_fee_paise), 0) AS amount_paise
+        FROM office_invoices i
+        LEFT JOIN office_enrollments e ON e.id = i.enrollment_id
+        WHERE i.status != 'void' AND i.issue_date >= :d_start AND i.issue_date <= :d_end
+        GROUP BY COALESCE(e.course_code, 'OTHER'), COALESCE(e.course_name_snapshot, 'Other')
+        ORDER BY amount_paise DESC
+        """,
+        p_range,
+    )
+    revenue_by_course = [
+        {
+            "courseCode": r["course_code"],
+            "courseName": r["course_name"],
+            "amountPaise": int(r["amount_paise"] or 0),
+        }
+        for r in course_rows
+    ]
+
+    # --- 4. Today's Operations (live IST snapshot) ---
+    todays_scheduled = int(
+        _safe_scalar(
+            db,
+            "SELECT COUNT(*) FROM ops_lessons WHERE scheduled_start >= :s AND scheduled_start <= :e AND status != 'cancelled'",
+            {"s": today_start, "e": today_end},
+        )
+    )
+    todays_completed = int(
+        _safe_scalar(
+            db,
+            "SELECT COUNT(*) FROM ops_lessons WHERE scheduled_start >= :s AND scheduled_start <= :e AND status = 'completed'",
+            {"s": today_start, "e": today_end},
+        )
+    )
+    available_vehicles = int(
+        _safe_scalar(db, "SELECT COUNT(*) FROM support_vehicles WHERE status = 'available'")
+    )
+    available_instructors = int(
+        _safe_scalar(db, "SELECT COUNT(*) FROM ops_instructors WHERE status IN ('active', 'available')")
+    )
+
+    # --- 5. Requires Attention alerts ---
+    vehicles_maint = int(
+        _safe_scalar(db, "SELECT COUNT(*) FROM support_vehicles WHERE status IN ('maintenance', 'in_service', 'under_maintenance')")
+    )
+    active_breakdowns = int(
+        _safe_scalar(db, "SELECT COUNT(*) FROM support_vehicle_breakdowns WHERE repair_status != 'repaired'")
+    )
+    expiring_soon_date = today_ist + timedelta(days=30)
+    ll_expiring = int(
+        _safe_scalar(
+            db,
+            """
+            SELECT COUNT(*) FROM support_licence_cases
+            WHERE ll_recorded_expiry_date IS NOT NULL
+              AND ll_recorded_expiry_date >= :today
+              AND ll_recorded_expiry_date <= :soon
+              AND stage != 'permanent_issued'
+            """,
+            {"today": today_ist, "soon": expiring_soon_date},
+        )
+    )
+    total_earned = int(
+        _safe_scalar(db, "SELECT COALESCE(SUM(earnings_paise), 0) FROM office_payroll_lesson_earnings")
+    )
+    total_allocated = int(
+        _safe_scalar(db, "SELECT COALESCE(SUM(allocated_paise), 0) FROM office_payroll_allocations")
+    )
+    pending_payroll = max(0, total_earned - total_allocated)
+
+    alerts = [
+        {
+            "key": "overdue_fees",
+            "title": "Students with Overdue Fees",
+            "count": unpaid_learners,
+            "detail": f"₹{outstanding_fees / 100:,.0f} outstanding across {unpaid_learners} learner(s)",
+            "severity": "high" if unpaid_learners > 0 else "ok",
+            "href": "/admin/reports",
+        },
+        {
+            "key": "maintenance",
+            "title": "Vehicles Requiring Maintenance",
+            "count": vehicles_maint,
+            "detail": f"{vehicles_maint} vehicle(s) currently in service/maintenance",
+            "severity": "medium" if vehicles_maint > 0 else "ok",
+            "href": "/support/maintenance",
+        },
+        {
+            "key": "breakdowns",
+            "title": "Active Breakdowns",
+            "count": active_breakdowns,
+            "detail": f"{active_breakdowns} unresolved breakdown report(s)",
+            "severity": "high" if active_breakdowns > 0 else "ok",
+            "href": "/support/breakdowns",
+        },
+        {
+            "key": "ll_expiry",
+            "title": "Learner's Licences Nearing Expiry",
+            "count": ll_expiring,
+            "detail": f"{ll_expiring} LL(s) expiring within 30 days",
+            "severity": "medium" if ll_expiring > 0 else "ok",
+            "href": "/support/licences",
+        },
+        {
+            "key": "pending_payroll",
+            "title": "Pending Instructor Payments",
+            "count": 1 if pending_payroll > 0 else 0,
+            "detail": f"₹{pending_payroll / 100:,.0f} awaiting payout" if pending_payroll > 0 else "All settled",
+            "severity": "medium" if pending_payroll > 0 else "ok",
+            "href": "/office/payroll",
+        },
+    ]
+
+    trend = [
+        {"date": k, "revenuePaise": v["revenuePaise"], "expensePaise": v["expensePaise"]}
+        for k, v in sorted(trend_map.items())
+    ]
+
+    return {
+        "period": period,
+        "fromDate": start_d.isoformat(),
+        "toDate": end_d.isoformat(),
+        "timezone": "Asia/Kolkata",
+        "kpis": {
+            "totalRevenueCollectedPaise": revenue_collected,
+            "testModeRevenuePaise": test_mode_collected,
+            "schoolBilledPaise": school_billed,
+            "totalOperatingExpensesPaidPaise": expenses_paid,
+            "netOperatingCashBalancePaise": net_cash_balance,
+            "outstandingStudentFeesPaise": outstanding_fees,
+            "unpaidLearnersCount": unpaid_learners,
+            "activeStudentsCount": active_students,
+            "newEnrollmentsCount": new_enrollments,
+        },
+        "charts": {
+            "revenueVsExpenses": trend,
+            "revenueByCourse": revenue_by_course,
+        },
+        "todaysOperations": {
+            "date": today_ist.isoformat(),
+            "scheduledLessons": todays_scheduled,
+            "completedLessons": todays_completed,
+            "availableVehicles": available_vehicles,
+            "availableInstructors": available_instructors,
+        },
+        "alerts": [a for a in alerts if a["count"] > 0],
+    }
+
+
+def _safe_rows_params(db: Session, sql: str, params: dict) -> list[dict]:
+    try:
+        res = db.execute(text(sql), params)
+        return [dict(r._mapping) for r in res]
+    except Exception:
+        db.rollback()
+        return []
