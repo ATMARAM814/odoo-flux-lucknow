@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.core.schemas import CamelModel
+from app.core.schemas import CamelModel, today_ist
 from app.core.security import CurrentUser, require_roles
 from app.features.support.adapters.provider import get_operations_adapter
 from app.features.support.models import MaintenanceRecord, Vehicle
@@ -114,7 +114,7 @@ def create_maintenance(
 ):
     if payload.cost_paise < 0:
         raise AppError(422, "INVALID_COST", "Maintenance cost cannot be negative")
-    if payload.next_service_date and payload.next_service_date <= date.today():
+    if payload.next_service_date and payload.next_service_date <= today_ist():
         raise AppError(422, "INVALID_NEXT_SERVICE_DATE", "Next service due date must be a future date")
     vehicle = db.query(Vehicle).filter(Vehicle.id == payload.vehicle_id).first()
     if not vehicle:
@@ -173,7 +173,7 @@ def update_maintenance(
     restore = updates.pop("restore_vehicle", True)
     if "cost_paise" in updates and updates["cost_paise"] is not None and updates["cost_paise"] < 0:
         raise AppError(422, "INVALID_COST", "Maintenance cost cannot be negative")
-    if "next_service_date" in updates and updates["next_service_date"] is not None and updates["next_service_date"] <= date.today():
+    if "next_service_date" in updates and updates["next_service_date"] is not None and updates["next_service_date"] <= today_ist():
         raise AppError(422, "INVALID_NEXT_SERVICE_DATE", "Next service due date must be a future date")
 
     for k, v in updates.items():

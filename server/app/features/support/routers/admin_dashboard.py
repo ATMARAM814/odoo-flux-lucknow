@@ -68,7 +68,7 @@ def get_admin_overview(
     db: Session = Depends(get_db),
     _user: CurrentUser = Depends(require_roles("admin")),
 ):
-    today = date.today()
+    today = datetime.now(IST).date()
 
     # --- Support tables (real Supabase rows) ---
     vehicles = db.query(Vehicle).order_by(Vehicle.id).all()

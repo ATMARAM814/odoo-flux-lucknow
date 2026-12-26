@@ -222,7 +222,7 @@ def schedule_mock_test(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_roles("admin", "staff")),
 ):
-    if payload.scheduled_date < date.today():
+    if payload.scheduled_date < datetime.now(IST).date():
         raise AppError(422, "INVALID_DATE", "Scheduled test date cannot be in the past")
 
     try:

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Car, Bike, Plus, Search, Wrench, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { addDaysIst } from '../../../shared/dateUtils';
 import { apiRequest } from '../../../shared/api';
 import { useAuth } from '../../../shared/auth';
 import { formatDate, formatDateTime, formatPaise } from '../../../shared/types';
@@ -312,7 +313,7 @@ export function FleetPage() {
           <Input
             label="Insurance Expiry"
             type="date"
-            min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+            min={addDaysIst(1)}
             value={form.insuranceExpiry}
             onChange={(e) => setForm({ ...form, insuranceExpiry: e.target.value })}
           />

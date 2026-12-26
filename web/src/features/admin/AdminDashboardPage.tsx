@@ -30,6 +30,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { getTodayIst } from '../../shared/dateUtils';
 import { apiRequest } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
 import { ROLE_LABELS, UserRole, formatDate, formatDateTime, formatPaise } from '../../shared/types';
@@ -256,7 +257,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `firstgear_fleet_ops_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `firstgear_fleet_ops_${getTodayIst()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

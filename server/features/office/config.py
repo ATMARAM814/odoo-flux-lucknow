@@ -7,7 +7,14 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+_IST = ZoneInfo("Asia/Kolkata")
+
+
+def _today_ist() -> date:
+    return datetime.now(_IST).date()
 from pathlib import Path
 
 
@@ -66,7 +73,7 @@ class OfficeSettings:
     timezone_offset: str = "+05:30"
     demo_date: date = field(
         default_factory=lambda: date.fromisoformat(
-            os.getenv("DEMO_DATE", date.today().isoformat())
+            os.getenv("DEMO_DATE", _today_ist().isoformat())
         )
     )
     max_upload_bytes: int = 5 * 1024 * 1024  # 5 MB

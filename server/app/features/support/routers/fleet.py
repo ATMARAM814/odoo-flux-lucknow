@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.core.schemas import CamelModel
+from app.core.schemas import CamelModel, today_ist
 from app.core.security import CurrentUser, get_current_user, require_roles
 from app.features.support.adapters.provider import get_operations_adapter
 from app.features.support.models import (
@@ -184,9 +184,9 @@ def create_vehicle(
     reg = payload.registration_number.strip().upper()
     if db.query(Vehicle).filter(Vehicle.registration_number == reg).first():
         raise AppError(409, "REGISTRATION_EXISTS", f"Registration '{reg}' already exists")
-    if payload.insurance_expiry and payload.insurance_expiry <= date.today():
+    if payload.insurance_expiry and payload.insurance_expiry <= today_ist():
         raise AppError(409, "INSURANCE_EXPIRED", "Insurance expiry date must be a future date")
-    if payload.next_service_date and payload.next_service_date <= date.today():
+    if payload.next_service_date and payload.next_service_date <= today_ist():
         raise AppError(422, "INVALID_NEXT_SERVICE_DATE", "Next service due date must be a future date")
 
 

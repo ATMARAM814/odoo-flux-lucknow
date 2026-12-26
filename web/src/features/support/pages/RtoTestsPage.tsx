@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, ClipboardCheck, Plus, XCircle } from 'lucide-react';
+import { addDaysIst } from '../../../shared/dateUtils';
 import { apiRequest } from '../../../shared/api';
 import { useAuth } from '../../../shared/auth';
 import { formatDate, formatPaise } from '../../../shared/types';
@@ -33,7 +34,7 @@ export function RtoTestsPage() {
   const [conflictInfo, setConflictInfo] = useState<{ message: string; alternatives: Array<{ vehicleId: string; start: string; label: string }> } | null>(null);
   const [form, setForm] = useState({
     learnerId: 'L01',
-    testDate: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10),
+    testDate: addDaysIst(6),
     testTime: '10:00',
     vehicleId: '',
     rtoReference: 'RTO-PN-2026-881',
@@ -179,7 +180,7 @@ export function RtoTestsPage() {
             <Input
               label="Test Date"
               type="date"
-              min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+              min={addDaysIst(1)}
               value={form.testDate}
               onChange={(e) => setForm({ ...form, testDate: e.target.value })}
               required

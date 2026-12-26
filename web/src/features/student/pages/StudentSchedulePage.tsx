@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Calendar, CalendarPlus, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '../../../shared/auth';
+import { getTodayIst } from '../../../shared/dateUtils';
 import { formatShortDate, formatTimeRange, labelize, studentApi } from '../studentApi';
 import type { Lesson, SlotItem } from '../../operations/types';
 
@@ -16,7 +17,7 @@ export function StudentSchedulePage() {
   const [cancelTarget, setCancelTarget] = useState<Lesson | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [rescheduleTarget, setRescheduleTarget] = useState<Lesson | null>(null);
-  const [rescheduleDate, setRescheduleDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [rescheduleDate, setRescheduleDate] = useState(() => getTodayIst());
   const [altSlots, setAltSlots] = useState<SlotItem[]>([]);
 
   const load = () => {

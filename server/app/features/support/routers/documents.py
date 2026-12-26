@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.core.schemas import CamelModel
+from app.core.schemas import CamelModel, today_ist
 from app.core.security import CurrentUser, require_roles
 from app.features.support.models import Vehicle, VehicleDocument
 from app.features.support.services.alerts_helper import IST, upsert_notification
@@ -25,7 +25,7 @@ VerificationStatus = Literal["pending", "verified", "rejected"]
 def _expiry_state(expiry: date | None) -> tuple[str, int | None]:
     if expiry is None:
         return "unknown", None
-    days_left = (expiry - date.today()).days
+    days_left = (expiry - today_ist()).days
     if days_left < 0:
         return "expired", days_left
     if days_left <= 30:
@@ -136,7 +136,7 @@ def create_document(
 ):
     if not db.query(Vehicle).filter(Vehicle.id == payload.vehicle_id).first():
         raise AppError(404, "VEHICLE_NOT_FOUND", f"Vehicle '{payload.vehicle_id}' not found")
-    if payload.expiry_date and payload.expiry_date <= date.today():
+    if payload.expiry_date and payload.expiry_date <= today_ist():
         raise AppError(422, "INVALID_EXPIRY_DATE", "Document expiry date must be a future date")
 
     doc = VehicleDocument(
@@ -222,7 +222,7 @@ async def upload_document(
         dest.write_bytes(content)
         stored_path = str(dest)
 
-    if expiry_date and expiry_date <= date.today():
+    if expiry_date and expiry_date <= today_ist():
         raise AppError(422, "INVALID_EXPIRY_DATE", "Document expiry date must be a future date")
 
     doc = VehicleDocument(

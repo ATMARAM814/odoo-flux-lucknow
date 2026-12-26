@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.core.schemas import CamelModel
+from app.core.schemas import CamelModel, today_ist
 from app.core.security import CurrentUser, can_access_learner, get_current_user, require_roles
 from app.features.support.adapters.provider import get_office_adapter, get_operations_adapter
 from app.features.support.models import DrivingTestAttempt, LicenceCase
@@ -272,7 +272,7 @@ def _sync_ll_expiry_reminders(db: Session, c: LicenceCase) -> None:
     if not effective_expiry:
         return
     if state in ("expired", "expiring_soon"):
-        days_left = (effective_expiry - date.today()).days
+        days_left = (effective_expiry - today_ist()).days
         label = "EXPIRED" if days_left < 0 else f"expires in {days_left} days"
         upsert_notification(
             db,
