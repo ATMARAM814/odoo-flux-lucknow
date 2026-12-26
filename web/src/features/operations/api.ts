@@ -28,6 +28,29 @@ export const opsApi = {
     return apiRequest<Instructor[]>(`/operations/instructors${suffix}`)
   },
 
+  updateInstructor: (
+    instructorId: string,
+    body: {
+      name?: string
+      phone?: string
+      email?: string | null
+      gender?: 'male' | 'female' | 'other'
+      qualifications?: string
+      experienceYears?: number
+      vehicleTypes?: ('car' | 'scooter')[]
+      bio?: string | null
+    },
+  ) =>
+    apiRequest<Instructor>(`/operations/instructors/${instructorId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  getInstructorDashboard: (instructorId?: string) => {
+    const suffix = instructorId ? `?instructorId=${encodeURIComponent(instructorId)}` : ''
+    return apiRequest<any>(`/operations/instructor-dashboard${suffix}`)
+  },
+
   addLeave: (
     instructorId: string,
     body: { leaveType: 'sick' | 'planned'; start: string; end: string; reason?: string; autoReassign: boolean },

@@ -14,12 +14,16 @@ import {
   FileText,
   Fuel,
   GraduationCap,
+  LayoutDashboard,
   LogOut,
   Menu,
   Moon,
-  PhoneIncoming,
+  Search,
   ShieldAlert,
   Sun,
+  TrendingUp,
+  User,
+  UserCheck,
   Users,
   Wallet,
   Wrench,
@@ -45,97 +49,76 @@ export function Layout({
   const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const navGroups: NavGroup[] = [
+  const allNavItems: { to: string; label: string; icon: React.ReactNode; roles?: string[] }[] = [
+    // Instructor starts with Dashboard first
+    { to: '/operations/my-dashboard', label: 'My Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, roles: ['instructor'] },
+    // Learner starts with My Lessons first
+    { to: '/operations/my-lessons', label: 'My Lessons', icon: <Car className="h-4 w-4" />, roles: ['learner'] },
+    // Core Operations
+    { to: '/operations/calendar', label: 'Timetable & Scheduler', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner'] },
+    { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff'] },
+    { to: '/operations/instructor-log', label: 'Lesson Feedback', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
     {
-      label: 'Fleet & Support',
-      items: [
-        { to: '/support/fleet', label: 'Fleet & Vehicles', icon: <Car className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
-        { to: '/support/documents', label: 'Vehicle Documents', icon: <FileText className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
-        { to: '/support/maintenance', label: 'Maintenance', icon: <Wrench className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
-        { to: '/support/fuel', label: 'Fuel & Expenses', icon: <Fuel className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
-        { to: '/support/breakdowns', label: 'Breakdowns', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
-        { to: '/support/fines', label: 'Traffic Fines', icon: <ShieldAlert className="h-4 w-4" />, roles: ['admin', 'staff'] },
-      ],
+      to: user?.role === 'learner' && user.learnerId ? `/operations/progress/${user.learnerId}` : '/operations/progress/L01',
+      label: 'Driving Progress',
+      icon: <TrendingUp className="h-4 w-4" />,
+      roles: ['admin', 'staff', 'instructor', 'learner'],
     },
-    {
-      label: 'Licences & Testing',
-      items: [
-        { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-        { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-        { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['learner', 'parent'] },
-        { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner', 'parent'] },
-        { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
-      ],
-    },
-    {
-      label: 'Office & Billing',
-      items: [
-        { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/enquiries', label: 'Enquiries & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/students', label: 'Students & Docs', icon: <Users className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
-        { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/billing', label: 'Billing & Payments', icon: <CreditCard className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/office/payroll', label: 'Instructor Payroll', icon: <Wallet className="h-4 w-4" />, roles: ['admin', 'staff'] },
-      ],
-    },
-    {
-      label: 'Operations',
-      items: [
-        { to: '/operations/calendar', label: 'Timetable & Bookings', icon: <CalendarDays className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor'] },
-        { to: '/operations/instructors', label: 'Instructors & Shifts', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff'] },
-        { to: '/operations/my-lessons', label: 'My Lessons', icon: <BookOpen className="h-4 w-4" />, roles: ['learner'] },
-        { to: '/operations/instructor-log', label: 'Lesson Feedback Log', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['instructor', 'admin', 'staff'] },
-        { to: '/operations/parent', label: 'Parent Portal', icon: <FileCheck2 className="h-4 w-4" />, roles: ['parent'] },
-        { to: '/operations/disruptions', label: 'Disruptions Queue', icon: <AlertTriangle className="h-4 w-4" />, roles: ['staff', 'mechanic'] },
-        { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <ShieldAlert className="h-4 w-4" />, roles: ['admin', 'staff'] },
-      ],
-    },
+    { to: '/operations/parent', label: 'Parent Portal', icon: <UserCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'parent'] },
+    { to: '/operations/disruptions', label: 'Disruptions', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+    { to: '/operations/driver-lookup', label: 'Driver Lookup', icon: <Search className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
+    // Fleet & Support items
+    { to: '/support/fleet', label: 'Fleet & Vehicles', icon: <Car className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+    { to: '/support/documents', label: 'Vehicle Documents', icon: <FileText className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+    { to: '/support/maintenance', label: 'Maintenance', icon: <Wrench className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+    { to: '/support/fuel', label: 'Fuel & Expenses', icon: <Fuel className="h-4 w-4" />, roles: ['admin', 'staff', 'mechanic'] },
+    { to: '/support/breakdowns', label: 'Breakdowns', icon: <AlertTriangle className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'mechanic'] },
+    { to: '/support/fines', label: 'Traffic Fines', icon: <ShieldAlert className="h-4 w-4" />, roles: ['admin', 'staff'] },
+    // Licences & Testing
+    { to: '/support/licences', label: 'Licence Tracker', icon: <FileCheck2 className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
+    { to: '/support/rto-tests', label: 'RTO Driving Tests', icon: <ClipboardCheck className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
+    { to: '/support/mock-test', label: 'Mock Tests', icon: <BookOpen className="h-4 w-4" />, roles: ['admin', 'staff', 'learner', 'parent'] },
+    { to: '/support/readiness', label: 'Theory Readiness', icon: <GraduationCap className="h-4 w-4" />, roles: ['admin', 'staff', 'instructor', 'learner', 'parent'] },
+    { to: '/support/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
+    // Office
+    { to: '/office/reports', label: 'Office & Billing', icon: <BarChart3 className="h-4 w-4" />, roles: ['admin', 'staff'] },
+    // Profile ALWAYS at the end for instructor
+    { to: '/operations/profile', label: 'My Profile', icon: <User className="h-4 w-4" />, roles: ['instructor'] },
   ];
 
-  const renderNav = () => (
-    <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-      {navGroups.map((group) => {
-        const visible = group.items.filter(
-          (item) => !item.roles || (user && item.roles.includes(user.role)),
-        );
-        if (visible.length === 0) return null;
-        return (
-          <div key={group.label}>
-            <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-navy-300">
-              {group.label}
-            </p>
-            <div className="space-y-0.5">
-              {visible.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setSidebarOpen(false)}
-                  className={({ isActive }) =>
-                    `flex items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition ${
-                      isActive
-                        ? 'bg-teal-600 text-white shadow-sm'
-                        : 'text-navy-100 hover:bg-navy-800 hover:text-white'
-                    }`
-                  }
-                >
-                  <span className="flex items-center gap-2.5">
-                    {item.icon}
-                    {item.label}
-                  </span>
-                  {item.to === '/support/notifications' && unreadCount > 0 && (
-                    <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
-                      {unreadCount}
-                    </span>
-                  )}
-                </NavLink>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </nav>
-  );
+  const renderNav = () => {
+    const visible = allNavItems.filter(
+      (item) => !item.roles || (user && item.roles.includes(user.role)),
+    );
+    return (
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        {visible.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            onClick={() => setSidebarOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition ${
+                isActive
+                  ? 'bg-teal-600 text-white shadow-sm'
+                  : 'text-navy-100 hover:bg-navy-800 hover:text-white'
+              }`
+            }
+          >
+            <span className="flex items-center gap-2.5">
+              {item.icon}
+              {item.label}
+            </span>
+            {item.to === '/support/notifications' && unreadCount > 0 && (
+              <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                {unreadCount}
+              </span>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+    );
+  };
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950">

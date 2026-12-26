@@ -9,7 +9,9 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base, get_db
-from app.core.security import DEMO_USERS, create_access_token
+from app.core.demo_data import DEMO_USERS, seed_demo_users
+from app.core.models import User
+from app.core.security import create_access_token
 from app.core.time_utils import demo_day_date_str
 from app.features.operations import models as _ops_models  # noqa: F401
 from app.features.operations.adapters import MOCK_VEHICLES, mock_event_logs
@@ -35,6 +37,20 @@ def test_db():
     Base.metadata.create_all(bind=eng)
     TestingSession = sessionmaker(bind=eng, autoflush=False, autocommit=False, expire_on_commit=False)
     db = TestingSession()
+    seed_demo_users(db)
+    # Add extra instructor test user U-I04 used for handover test
+    if not db.get(User, "U-I04"):
+        db.add(
+            User(
+                id="U-I04",
+                email="i04@firstgear.in",
+                name="Suresh Patil",
+                role="instructor",
+                password_hash="test",
+                instructor_id="I04",
+            )
+        )
+        db.commit()
     seed_operations(db)
     mock_event_logs.clear()
     # Ensure baseline mock vehicle statuses are clean
@@ -71,7 +87,27 @@ def client(test_db):
 
 
 def auth_headers(user_id: str) -> dict[str, str]:
-    user = next(u for u in DEMO_USERS if u["userId"] == user_id)
+    row = next((u for u in DEMO_USERS if u["id"] == user_id), None)
+    if row:
+        user = User(
+            id=row["id"],
+            email=row["email"],
+            name=row["name"],
+            role=row["role"],
+            password_hash="test",
+            learner_id=row.get("learner_id"),
+            instructor_id=row.get("instructor_id"),
+            linked_learner_ids=row.get("linked_learner_ids"),
+        )
+    else:
+        user = User(
+            id=user_id,
+            email=f"{user_id.lower()}@firstgear.in",
+            name=user_id,
+            role="instructor",
+            password_hash="test",
+            instructor_id="I04",
+        )
     token = create_access_token(user)
     return {"Authorization": f"Bearer {token}"}
 

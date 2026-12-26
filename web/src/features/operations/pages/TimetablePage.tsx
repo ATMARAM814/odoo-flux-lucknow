@@ -23,7 +23,11 @@ export const TimetablePage: React.FC = () => {
   const [filterKind, setFilterKind] = useState('')
 
   // Quick booking modal state
-  const [selectedLearner, setSelectedLearner] = useState('L01')
+  const isLearner = user?.role === 'learner'
+  const isInstructor = user?.role === 'instructor'
+  const [selectedLearner, setSelectedLearner] = useState(
+    user?.role === 'learner' && user.learnerId ? user.learnerId : 'L01',
+  )
   const [bookingKind, setBookingKind] = useState<'road' | 'extra' | 'trial' | 'refresher' | 'simulator' | 'theory' | 'rto'>('road')
   const [vehicleType, setVehicleType] = useState<'car' | 'scooter'>('car')
 
@@ -38,7 +42,7 @@ export const TimetablePage: React.FC = () => {
         opsApi.listLessons({
           from: activeDate,
           to: activeDate,
-          instructorId: filterInstructor || undefined,
+          instructorId: isInstructor ? user?.instructorId || undefined : filterInstructor || undefined,
           vehicleId: filterVehicle || undefined,
           kind: filterKind || undefined,
         }),
@@ -50,6 +54,7 @@ export const TimetablePage: React.FC = () => {
           vehicleType,
           kind: bookingKind,
           durationMin: bookingKind === 'refresher' ? 60 : vehicleType === 'scooter' ? 30 : 45,
+          learnerId: isLearner ? user?.learnerId || undefined : undefined,
         }),
       ])
       setLessons(ls)
@@ -312,7 +317,7 @@ export const TimetablePage: React.FC = () => {
                       {slot.vehicleId ? `${slot.vehicleId} • ${slot.vehicleRegNo}` : 'No vehicle required'} • {slot.shiftType}
                     </div>
                   </div>
-                  {(user?.role === 'admin' || user?.role === 'staff') && (
+                  {(user?.role === 'admin' || user?.role === 'staff' || user?.role === 'learner') && (
                     <Button size="sm" onClick={() => bookSlot(slot)}>
                       <Plus className="h-3.5 w-3.5" />
                       Book

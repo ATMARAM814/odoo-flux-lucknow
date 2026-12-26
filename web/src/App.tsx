@@ -37,7 +37,13 @@ export default function App() {
   if (!user) return <LoginPage />;
 
   const defaultRoute =
-    user.role === 'learner' || user.role === 'parent' ? '/support/licences' : '/support/fleet';
+    user.role === 'instructor'
+      ? '/operations/my-dashboard'
+      : user.role === 'learner'
+        ? '/operations/my-lessons'
+        : user.role === 'parent'
+          ? '/operations/parent'
+          : '/support/fleet';
 
   return (
     <Layout unreadCount={unreadCount}>

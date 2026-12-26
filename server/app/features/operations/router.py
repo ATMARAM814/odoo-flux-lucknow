@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.core.security import CurrentUser, get_current_user, require_roles
+from app.core.security import CurrentUser, get_current_user
+
+
+def require_roles(user: CurrentUser, allowed: set[str]) -> None:
+    if user.role not in allowed:
+        raise AppError(403, "FORBIDDEN", f"Role '{user.role}' is not permitted to perform this action")
 from app.core.time_utils import demo_day_date_str, from_utc_naive_to_ist, parse_iso_ist, to_iso_ist, to_utc_naive
 from app.features.operations.adapters import FleetAdapter, OfficeAdapter, get_skills_for_vehicle_type, mock_event_logs
 from app.features.operations.models import (
@@ -69,9 +74,25 @@ def list_peer_learners(user: CurrentUser = Depends(get_current_user)):
 def list_peer_vehicles(
     vehicleType: str | None = Query(default=None),
     onlyAvailable: bool = Query(default=False),
-    _user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    return FleetAdapter().list_vehicles(vehicle_type=vehicleType, only_available=onlyAvailable)
+    vehicles = FleetAdapter().list_vehicles(vehicle_type=vehicleType, only_available=onlyAvailable)
+    if user.role == "instructor":
+        # Instructors see ONLY their own currently assigned / running vehicle(s), never the full fleet
+        assigned_ids = {
+            row[0]
+            for row in db.query(Lesson.vehicle_id)
+            .filter(
+                Lesson.instructor_id == user.instructorId,
+                Lesson.status.in_(("booked", "completed")),
+                Lesson.vehicle_id.is_not(None),
+            )
+            .distinct()
+            .all()
+        }
+        return [v for v in vehicles if v["id"] in assigned_ids]
+    return vehicles
 
 
 @router.get("/alerts-log")
@@ -92,9 +113,13 @@ def list_instructors(
     gender: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
     q = db.query(Instructor)
+    if user.role == "instructor":
+        if not user.instructorId:
+            return []
+        q = q.filter(Instructor.id == user.instructorId)
     if gender:
         q = q.filter(Instructor.gender == gender)
     if status_filter:
@@ -109,8 +134,10 @@ def list_instructors(
 def get_instructor(
     instructor_id: str,
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
+    if user.role == "instructor" and user.instructorId != instructor_id:
+        raise AppError(403, "FORBIDDEN", "Instructors can only view their own profile")
     ins = db.get(Instructor, instructor_id)
     if not ins:
         raise AppError(404, "INSTRUCTOR_NOT_FOUND", f"Instructor '{instructor_id}' not found")
@@ -152,7 +179,9 @@ def update_instructor(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
-    require_roles(user, {"admin", "staff"})
+    require_roles(user, {"admin", "staff", "instructor"})
+    if user.role == "instructor" and user.instructorId != instructor_id:
+        raise AppError(403, "FORBIDDEN", "Instructors can only edit their own profile")
     ins = db.get(Instructor, instructor_id)
     if not ins:
         raise AppError(404, "INSTRUCTOR_NOT_FOUND", f"Instructor '{instructor_id}' not found")
@@ -169,10 +198,132 @@ def update_instructor(
         "bio": "bio",
     }
     data = req.model_dump(exclude_unset=True)
+    # Instructors cannot change their own pay rate or employment status
+    if user.role == "instructor":
+        data.pop("hourlyRatePaise", None)
+        data.pop("status", None)
     for k, v in data.items():
         setattr(ins, mapping[k], v)
     db.commit()
     return service.serialize_instructor(db, ins)
+
+
+@router.get("/instructor-dashboard")
+def get_instructor_dashboard(
+    instructorId: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Returns current/past students, upcoming lessons, and feedback written by the instructor."""
+    from app.features.operations.models import LessonFeedback
+
+    require_roles(user, {"admin", "staff", "instructor"})
+    if user.role == "instructor":
+        target_id = user.instructorId
+        if instructorId and instructorId != target_id:
+            raise AppError(403, "FORBIDDEN", "Instructors can only view their own dashboard")
+    else:
+        target_id = instructorId or user.instructorId or "I02"
+
+    ins = db.get(Instructor, target_id) if target_id else None
+    if not ins:
+        raise AppError(404, "INSTRUCTOR_NOT_FOUND", f"Instructor '{target_id}' not found")
+
+    lessons = (
+        db.query(Lesson)
+        .filter(Lesson.instructor_id == ins.id)
+        .order_by(Lesson.scheduled_start.asc())
+        .all()
+    )
+    feedbacks = (
+        db.query(LessonFeedback)
+        .filter(LessonFeedback.instructor_id == ins.id)
+        .order_by(LessonFeedback.created_at.desc())
+        .all()
+    )
+    fb_by_lesson: dict[str, dict[str, Any]] = {}
+    for fb in feedbacks:
+        fb_by_lesson[fb.lesson_id] = {
+            "id": fb.id,
+            "lessonId": fb.lesson_id,
+            "learnerId": fb.learner_id,
+            "topicsCovered": list(fb.topics_covered or []),
+            "strengths": fb.strengths,
+            "weaknesses": fb.weaknesses,
+            "mistakes": fb.mistakes,
+            "feedbackText": fb.feedback_text,
+            "recommendedNextPractice": fb.recommended_next_practice,
+            "createdAt": fb.created_at.isoformat(),
+            "skillRatings": [
+                {
+                    "skillCode": sr.skill_code,
+                    "skillLabel": sr.skill_label,
+                    "rating": sr.rating,
+                    "practised": sr.practised,
+                    "notes": sr.notes,
+                }
+                for sr in fb.ratings
+            ],
+        }
+
+    office = OfficeAdapter()
+    fleet = FleetAdapter()
+    learner_map = {l["id"]: l for l in office.list_learners()}
+    vehicle_map = {v["id"]: v for v in fleet.list_vehicles()}
+
+    upcoming_lessons: list[dict[str, Any]] = []
+    past_lessons: list[dict[str, Any]] = []
+    current_learner_ids: set[str] = set()
+    past_learner_ids: set[str] = set()
+    students_map: dict[str, dict[str, Any]] = {}
+
+    for l in lessons:
+        ser = service.serialize_lesson(db, l, learner_map=learner_map, vehicle_map=vehicle_map, instructor_map={ins.id: ins})
+        ser["feedback"] = fb_by_lesson.get(l.id)
+        lid = l.learner_id
+        if lid not in students_map:
+            lrn = learner_map.get(lid, {"id": lid, "name": lid, "phone": "—"})
+            students_map[lid] = {
+                "learner": lrn,
+                "status": "current" if l.status == "booked" else "past",
+                "upcomingLessons": [],
+                "completedLessons": [],
+                "feedbackWritten": [],
+                "lastVehicleId": l.vehicle_id,
+            }
+        entry = students_map[lid]
+        if l.status == "booked":
+            current_learner_ids.add(lid)
+            entry["status"] = "current"
+            entry["upcomingLessons"].append(ser)
+            upcoming_lessons.append(ser)
+        elif l.status == "completed":
+            past_learner_ids.add(lid)
+            entry["completedLessons"].append(ser)
+            past_lessons.append(ser)
+        if l.vehicle_id:
+            entry["lastVehicleId"] = l.vehicle_id
+        if ser["feedback"]:
+            entry["feedbackWritten"].append(ser["feedback"])
+
+    assigned_vehicle_ids = {l.vehicle_id for l in lessons if l.vehicle_id and l.status in ("booked", "completed")}
+    running_vehicles = [v for v in vehicle_map.values() if v["id"] in assigned_vehicle_ids]
+
+    return {
+        "instructor": service.serialize_instructor(db, ins),
+        "stats": {
+            "currentStudentsCount": len(current_learner_ids),
+            "pastStudentsCount": len(past_learner_ids),
+            "totalUniqueStudents": len(students_map),
+            "upcomingLessonsCount": len(upcoming_lessons),
+            "completedLessonsCount": len(past_lessons),
+            "feedbackWrittenCount": len(fb_by_lesson),
+        },
+        "runningVehicles": running_vehicles,
+        "upcomingLessons": upcoming_lessons,
+        "pastLessons": list(reversed(past_lessons)),
+        "students": list(students_map.values()),
+    }
 
 
 @router.put("/instructors/{instructor_id}/shifts")
@@ -344,6 +495,10 @@ def list_lessons(
         if learnerId and learnerId != user.learnerId:
             raise AppError(403, "FORBIDDEN", "Learners can only view their own lessons")
         learnerId = user.learnerId
+    elif user.role == "instructor":
+        if instructorId and instructorId != user.instructorId:
+            raise AppError(403, "FORBIDDEN", "Instructors can only view their own assigned lessons")
+        instructorId = user.instructorId
     elif user.role == "parent":
         if not learnerId or not OfficeAdapter().is_parent_linked(user.userId, learnerId):
             raise AppError(403, "FORBIDDEN", "Parent can only view lessons for a linked learner")
