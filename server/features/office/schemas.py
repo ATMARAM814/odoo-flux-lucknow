@@ -279,6 +279,18 @@ class ParentLinkCreate(CamelModel):
     verified: bool = True
 
 
+class ParentLinkRequestCreate(CamelModel):
+    parent_user_id: str = Field(..., min_length=1, max_length=64)
+    relationship_label: str = "Guardian"
+
+
+class ParentSearchOut(CamelModel):
+    user_id: str
+    name: str
+    email: str
+    phone: Optional[str] = None
+
+
 class ParentLinkOut(CamelModel):
     id: str
     parent_user_id: str
@@ -288,6 +300,9 @@ class ParentLinkOut(CamelModel):
     relationship_label: str
     verified: bool
     created_at: datetime
+    learner_name: Optional[str] = None
+    learner_email: Optional[str] = None
+    learner_phone: Optional[str] = None
 
 
 # Shared integration shape: GET /office/learners/{id}

@@ -58,6 +58,8 @@ from .schemas import (
     OwnerReportOut,
     ParentLinkCreate,
     ParentLinkOut,
+    ParentLinkRequestCreate,
+    ParentSearchOut,
     PaymentCreate,
     PaymentOut,
     PayrollReportOut,
@@ -757,6 +759,71 @@ def get_learner_overview(
     }
 
 
+def _sync_core_user_linked_learner(parent_user_id: str, learner_id: str, add: bool) -> None:
+    """Keep app.core.models.User.linked_learner_ids synced so Support & Auth respect accepted links."""
+    try:
+        from app.core.database import SessionLocal as CoreSessionLocal
+        from app.core.models import User as CoreUser
+        cdb = CoreSessionLocal()
+        try:
+            u = cdb.get(CoreUser, parent_user_id)
+            if not u:
+                return
+            current = [x.strip() for x in (u.linked_learner_ids or "").split(",") if x.strip()]
+            if add and learner_id not in current:
+                current.append(learner_id)
+            elif not add and learner_id in current:
+                current.remove(learner_id)
+            u.linked_learner_ids = ",".join(current) if current else None
+            cdb.commit()
+        finally:
+            cdb.close()
+    except Exception:
+        pass
+
+
+def _enrich_parent_link(db: Session, link: ParentLink) -> ParentLinkOut:
+    learner = db.get(Learner, link.learner_id)
+    out = ParentLinkOut.model_validate(link)
+    if learner:
+        out.learner_name = learner.name
+        out.learner_email = learner.email
+        out.learner_phone = learner.phone
+    return out
+
+
+@router.get("/parents/search", response_model=list[ParentSearchOut])
+def search_registered_parents(
+    q: str = Query(default=""),
+    user: UserContext = Depends(get_current_user),
+):
+    """Allow students and staff to search registered parent accounts by name, email, or phone."""
+    if user.role not in ("learner", "staff", "admin"):
+        raise OfficeError(403, "FORBIDDEN", "Not authorized to search parent accounts.")
+    from app.core.database import SessionLocal as CoreSessionLocal
+    from app.core.models import User as CoreUser
+    cdb = CoreSessionLocal()
+    try:
+        stmt = select(CoreUser).where(CoreUser.role == "parent").order_by(CoreUser.name.asc())
+        term = q.strip()
+        if term:
+            like = f"%{term}%"
+            stmt = stmt.where(
+                or_(
+                    CoreUser.name.ilike(like),
+                    CoreUser.email.ilike(like),
+                    CoreUser.phone.ilike(like),
+                )
+            )
+        rows = cdb.execute(stmt.limit(20)).scalars().all()
+        return [
+            ParentSearchOut(user_id=r.id, name=r.name, email=r.email, phone=r.phone)
+            for r in rows
+        ]
+    finally:
+        cdb.close()
+
+
 @router.get("/parent-links", response_model=list[ParentLinkOut])
 def list_parent_links(
     parent_user_id: Optional[str] = Query(default=None, alias="parentUserId"),
@@ -764,16 +831,142 @@ def list_parent_links(
     db: Session = Depends(get_db),
     user: UserContext = Depends(get_current_user),
 ):
-    stmt = select(ParentLink)
+    stmt = select(ParentLink).order_by(ParentLink.created_at.desc())
     if user.role == "parent":
         stmt = stmt.where(ParentLink.parent_user_id == user.user_id)
+    elif user.role == "learner":
+        if not user.learner_id:
+            return []
+        stmt = stmt.where(ParentLink.learner_id == user.learner_id)
     elif not user.is_office_staff:
         raise OfficeError(403, "FORBIDDEN", "Not authorized to query parent links.")
     if parent_user_id:
         stmt = stmt.where(ParentLink.parent_user_id == parent_user_id)
     if learner_id:
         stmt = stmt.where(ParentLink.learner_id == learner_id)
-    return db.execute(stmt).scalars().all()
+    links = db.execute(stmt).scalars().all()
+    return [_enrich_parent_link(db, l) for l in links]
+
+
+@router.post("/parent-links/request", response_model=ParentLinkOut, status_code=201)
+def request_parent_link(
+    payload: ParentLinkRequestCreate,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """Allow a student to send a connection request to a registered parent account."""
+    if user.role != "learner" or not user.learner_id:
+        raise OfficeError(403, "FORBIDDEN", "Only students can send parent connection requests.")
+
+    # Ensure a Learner row exists for newly self-registered students
+    learner = db.get(Learner, user.learner_id)
+    if not learner:
+        from app.core.database import SessionLocal as CoreSessionLocal
+        from app.core.models import User as CoreUser
+        cdb = CoreSessionLocal()
+        try:
+            cu = cdb.get(CoreUser, user.user_id)
+            learner = Learner(
+                id=user.learner_id,
+                name=(cu.name if cu else user.display_name) or user.learner_id,
+                phone=(cu.phone if cu and cu.phone else "0000000000"),
+                email=cu.email if cu else None,
+                preferred_vehicle_type="car",
+                document_status="pending",
+            )
+            db.add(learner)
+            db.flush()
+        finally:
+            cdb.close()
+
+    # Look up the target registered parent account
+    from app.core.database import SessionLocal as CoreSessionLocal
+    from app.core.models import User as CoreUser
+    cdb = CoreSessionLocal()
+    try:
+        parent_user = cdb.get(CoreUser, payload.parent_user_id)
+        if not parent_user or parent_user.role != "parent":
+            raise OfficeError(404, "PARENT_NOT_FOUND", "Registered parent account not found.")
+        p_name = parent_user.name
+        p_phone = parent_user.phone
+    finally:
+        cdb.close()
+
+    existing = db.execute(
+        select(ParentLink).where(
+            ParentLink.parent_user_id == payload.parent_user_id,
+            ParentLink.learner_id == user.learner_id,
+        )
+    ).scalar_one_or_none()
+    if existing:
+        existing.parent_name = p_name
+        existing.parent_phone = p_phone
+        existing.relationship_label = payload.relationship_label or existing.relationship_label
+        db.commit()
+        db.refresh(existing)
+        return _enrich_parent_link(db, existing)
+
+    link = ParentLink(
+        id=new_id("PL"),
+        parent_user_id=payload.parent_user_id,
+        learner_id=user.learner_id,
+        parent_name=p_name,
+        parent_phone=p_phone,
+        relationship_label=payload.relationship_label or "Guardian",
+        verified=False,
+    )
+    db.add(link)
+    db.commit()
+    db.refresh(link)
+    return _enrich_parent_link(db, link)
+
+
+@router.post("/parent-links/{link_id}/accept", response_model=ParentLinkOut)
+def accept_parent_link(
+    link_id: str,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    link = db.get(ParentLink, link_id)
+    if not link:
+        raise OfficeError(404, "LINK_NOT_FOUND", "Parent connection request not found.")
+    if user.role == "parent":
+        if link.parent_user_id != user.user_id:
+            raise OfficeError(403, "FORBIDDEN", "Not authorized to accept this request.")
+    elif not user.is_office_staff:
+        raise OfficeError(403, "FORBIDDEN", "Not authorized to accept parent requests.")
+
+    link.verified = True
+    db.commit()
+    db.refresh(link)
+    _sync_core_user_linked_learner(link.parent_user_id, link.learner_id, add=True)
+    return _enrich_parent_link(db, link)
+
+
+@router.post("/parent-links/{link_id}/reject")
+def reject_parent_link(
+    link_id: str,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    link = db.get(ParentLink, link_id)
+    if not link:
+        raise OfficeError(404, "LINK_NOT_FOUND", "Parent connection request not found.")
+    if user.role == "parent":
+        if link.parent_user_id != user.user_id:
+            raise OfficeError(403, "FORBIDDEN", "Not authorized to decline this request.")
+    elif user.role == "learner":
+        if link.learner_id != user.learner_id:
+            raise OfficeError(403, "FORBIDDEN", "Not authorized to cancel this request.")
+    elif not user.is_office_staff:
+        raise OfficeError(403, "FORBIDDEN", "Not authorized to remove parent link.")
+
+    parent_uid = link.parent_user_id
+    learner_id = link.learner_id
+    db.delete(link)
+    db.commit()
+    _sync_core_user_linked_learner(parent_uid, learner_id, add=False)
+    return {"status": "rejected", "id": link_id}
 
 
 @router.post("/parent-links", response_model=ParentLinkOut, status_code=201)
@@ -797,13 +990,17 @@ def create_parent_link(
         existing.verified = payload.verified
         db.commit()
         db.refresh(existing)
-        return existing
+        if existing.verified:
+            _sync_core_user_linked_learner(existing.parent_user_id, existing.learner_id, add=True)
+        return _enrich_parent_link(db, existing)
 
     link = ParentLink(id=new_id("PL"), **payload.model_dump())
     db.add(link)
     db.commit()
     db.refresh(link)
-    return link
+    if link.verified:
+        _sync_core_user_linked_learner(link.parent_user_id, link.learner_id, add=True)
+    return _enrich_parent_link(db, link)
 
 
 # --- Module 3: Courses ---

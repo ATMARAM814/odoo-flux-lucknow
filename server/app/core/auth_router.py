@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.models import User
+from features.office.models import Learner as OfficeLearner
 from app.core.schemas import CamelModel
 from app.core.security import (
     CurrentUser,
@@ -170,6 +171,26 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
+
+    if role == "learner" and learner_id:
+        try:
+            from features.office.db import get_session_factory as get_office_session_factory
+            office_db = get_office_session_factory()()
+            try:
+                if not office_db.get(OfficeLearner, learner_id):
+                    office_db.add(OfficeLearner(
+                        id=learner_id,
+                        name=name,
+                        phone=(payload.phone or "").strip() or "0000000000",
+                        email=email,
+                        preferred_vehicle_type="car",
+                        document_status="pending",
+                    ))
+                    office_db.commit()
+            finally:
+                office_db.close()
+        except Exception:
+            pass
 
     token = create_access_token(user)
     return LoginResponse(

@@ -122,6 +122,26 @@ export const studentApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  searchParents: (q: string) =>
+    apiRequest<{ userId: string; name: string; email: string; phone?: string | null }[]>(
+      `/office/parents/search?q=${encodeURIComponent(q)}`,
+    ),
+  listParentLinks: () =>
+    apiRequest<{
+      id: string;
+      parentUserId: string;
+      learnerId: string;
+      parentName: string;
+      parentPhone?: string | null;
+      relationshipLabel: string;
+      verified: boolean;
+      createdAt: string;
+    }[]>('/office/parent-links'),
+  sendParentLinkRequest: (parentUserId: string, relationshipLabel = 'Guardian') =>
+    apiRequest<any>('/office/parent-links/request', {
+      method: 'POST',
+      body: JSON.stringify({ parentUserId, relationshipLabel }),
+    }),
 
   // --- Operations Module (reused directly) ---
   getUsage: opsApi.getUsage,
