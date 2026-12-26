@@ -1,17 +1,19 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from '../../shared/auth'
-import { InstructorsPage } from './pages/InstructorsPage'
-import { InstructorDashboardPage } from './pages/InstructorDashboardPage'
-import { InstructorEarningsPage } from './pages/InstructorEarningsPage'
-import { InstructorProfilePage } from './pages/InstructorProfilePage'
-import { TimetablePage } from './pages/TimetablePage'
-import { MyLessonsPage } from './pages/MyLessonsPage'
-import { InstructorProgressPage } from './pages/InstructorProgressPage'
-import { ProgressDashboardPage } from './pages/ProgressDashboardPage'
-import { ParentPortalPage } from './pages/ParentPortalPage'
-import { DisruptionsPage } from './pages/DisruptionsPage'
-import { DriverLookupPage } from './pages/DriverLookupPage'
+import { Spinner } from '../../shared/ui'
+
+const InstructorsPage = lazy(() => import('./pages/InstructorsPage').then((m) => ({ default: m.InstructorsPage })))
+const InstructorDashboardPage = lazy(() => import('./pages/InstructorDashboardPage').then((m) => ({ default: m.InstructorDashboardPage })))
+const InstructorEarningsPage = lazy(() => import('./pages/InstructorEarningsPage').then((m) => ({ default: m.InstructorEarningsPage })))
+const InstructorProfilePage = lazy(() => import('./pages/InstructorProfilePage').then((m) => ({ default: m.InstructorProfilePage })))
+const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })))
+const MyLessonsPage = lazy(() => import('./pages/MyLessonsPage').then((m) => ({ default: m.MyLessonsPage })))
+const InstructorProgressPage = lazy(() => import('./pages/InstructorProgressPage').then((m) => ({ default: m.InstructorProgressPage })))
+const ProgressDashboardPage = lazy(() => import('./pages/ProgressDashboardPage').then((m) => ({ default: m.ProgressDashboardPage })))
+const ParentPortalPage = lazy(() => import('./pages/ParentPortalPage').then((m) => ({ default: m.ParentPortalPage })))
+const DisruptionsPage = lazy(() => import('./pages/DisruptionsPage').then((m) => ({ default: m.DisruptionsPage })))
+const DriverLookupPage = lazy(() => import('./pages/DriverLookupPage').then((m) => ({ default: m.DriverLookupPage })))
 
 export const OperationsRouter: React.FC = () => {
   const { user } = useAuth()
@@ -27,7 +29,8 @@ export const OperationsRouter: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <Routes>
+      <Suspense fallback={<Spinner label="Loading page..." />}>
+        <Routes>
         <Route path="/" element={<Navigate to={defaultPath} replace />} />
         <Route path="my-dashboard" element={<InstructorDashboardPage />} />
         <Route path="my-earnings" element={<InstructorEarningsPage />} />
@@ -40,7 +43,8 @@ export const OperationsRouter: React.FC = () => {
         <Route path="parent" element={<ParentPortalPage />} />
         <Route path="disruptions" element={<DisruptionsPage />} />
         <Route path="driver-lookup" element={<DriverLookupPage />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </div>
   )
 }

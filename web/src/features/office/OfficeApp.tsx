@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
@@ -13,14 +13,14 @@ import {
 import "./office.css";
 import { officeApi, setApiUserId } from "./api";
 import type { DemoUser } from "./types";
-import { EnquiriesPage } from "./pages/EnquiriesPage";
-import { StudentsPage } from "./pages/StudentsPage";
-import { StudentProfilePage } from "./pages/StudentProfilePage";
-import { CoursesPage } from "./pages/CoursesPage";
-import { EnrollmentsPage } from "./pages/EnrollmentsPage";
-import { BillingPage } from "./pages/BillingPage";
-import { PayrollPage } from "./pages/PayrollPage";
-import { ReportsPage } from "./pages/ReportsPage";
+const EnquiriesPage = lazy(() => import("./pages/EnquiriesPage").then((m) => ({ default: m.EnquiriesPage })));
+const StudentsPage = lazy(() => import("./pages/StudentsPage").then((m) => ({ default: m.StudentsPage })));
+const StudentProfilePage = lazy(() => import("./pages/StudentProfilePage").then((m) => ({ default: m.StudentProfilePage })));
+const CoursesPage = lazy(() => import("./pages/CoursesPage").then((m) => ({ default: m.CoursesPage })));
+const EnrollmentsPage = lazy(() => import("./pages/EnrollmentsPage").then((m) => ({ default: m.EnrollmentsPage })));
+const BillingPage = lazy(() => import("./pages/BillingPage").then((m) => ({ default: m.BillingPage })));
+const PayrollPage = lazy(() => import("./pages/PayrollPage").then((m) => ({ default: m.PayrollPage })));
+const ReportsPage = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 
 type ViewKey = "enquiries" | "students" | "courses" | "enrollments" | "billing" | "payroll" | "reports";
 
@@ -147,6 +147,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
             <UnderDevelopmentCard title={title} />
           ) : (
             <>
+            <Suspense fallback={<div className="fg-empty">Loading...</div>}>
               {view === "enquiries" && <EnquiriesPage onOpenLearner={openLearner} />}
               {view === "students" &&
                 (selectedLearnerId ? (
@@ -163,6 +164,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
               {view === "billing" && <BillingPage />}
               {view === "payroll" && <PayrollPage />}
               {view === "reports" && <ReportsPage onOpenLearner={openLearner} />}
+            </Suspense>
             </>
           )}
         </div>

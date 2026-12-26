@@ -12,20 +12,47 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+const USER_CACHE_KEY = 'firstgear_user';
+
+function readCachedUser(): AuthUser | null {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(u: AuthUser | null) {
+  try {
+    if (u) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+    else localStorage.removeItem(USER_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialToken = getToken();
+  const initialUser = initialToken ? readCachedUser() : null;
+  const [user, setUser] = useState<AuthUser | null>(initialUser);
+  const [loading, setLoading] = useState(Boolean(initialToken && !initialUser));
 
   useEffect(() => {
     const token = getToken();
     if (!token) {
+      writeCachedUser(null);
       setLoading(false);
       return;
     }
     apiRequest<AuthUser>('/auth/me')
-      .then(setUser)
+      .then((fresh) => {
+        writeCachedUser(fresh);
+        setUser(fresh);
+      })
       .catch(() => {
         setToken(null);
+        writeCachedUser(null);
         setUser(null);
       })
       .finally(() => setLoading(false));
@@ -37,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ email, password }),
     });
     setToken(res.accessToken);
+    writeCachedUser(res.user);
     setUser(res.user);
   };
 
@@ -46,11 +74,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify(payload),
     });
     setToken(res.accessToken);
+    writeCachedUser(res.user);
     setUser(res.user);
   };
 
   const logout = () => {
     setToken(null);
+    writeCachedUser(null);
     setUser(null);
   };
 

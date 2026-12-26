@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Car, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../auth';
-import { Button, Card, ErrorBanner, Input, Select } from './ui';
+import { Button, Card, ErrorBanner, Input } from './ui';
 
 export function LoginPage() {
   const { login, register } = useAuth();
@@ -11,7 +11,8 @@ export function LoginPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState<'learner' | 'parent'>('learner');
+  const [role] = useState<'learner'>('learner');
+  const [agreedTerms, setAgreedTerms] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -22,12 +23,21 @@ export function LoginPage() {
     setError('');
 
     if (mode === 'register') {
+      const digits = phone.replace(/\D/g, '');
+      if (digits.length < 10) {
+        setError('Please enter a valid 10-digit Indian mobile number.');
+        return;
+      }
       if (password.length < 6) {
         setError('Password must be at least 6 characters.');
         return;
       }
       if (password !== confirmPassword) {
         setError('Passwords do not match.');
+        return;
+      }
+      if (!agreedTerms) {
+        setError('Please agree to the Terms & Conditions to create your student account.');
         return;
       }
     }
@@ -95,7 +105,7 @@ export function LoginPage() {
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
               {mode === 'login'
                 ? 'Enter your account credentials to continue.'
-                : 'Register as a Student or Parent to get started.'}
+                : 'Self-register as a Student to explore courses, book a trial, and enroll online.'}
             </p>
           </div>
 
@@ -112,23 +122,14 @@ export function LoginPage() {
                   onChange={(e) => setName(e.target.value)}
                   required
                 />
-                <div className="grid grid-cols-2 gap-3">
-                  <Select
-                    label="Account Type"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as 'learner' | 'parent')}
-                  >
-                    <option value="learner">Student</option>
-                    <option value="parent">Parent</option>
-                  </Select>
-                  <Input
-                    label="Phone"
-                    type="tel"
-                    placeholder="+91-98..."
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                  />
-                </div>
+                <Input
+                  label="Mobile Number *"
+                  type="tel"
+                  placeholder="9876543210"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  required
+                />
               </>
             )}
 
@@ -150,14 +151,26 @@ export function LoginPage() {
             />
 
             {mode === 'register' && (
-              <Input
-                label="Confirm Password"
-                type="password"
-                placeholder="Re-enter password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
+              <>
+                <Input
+                  label="Confirm Password"
+                  type="password"
+                  placeholder="Re-enter password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                />
+                <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={agreedTerms}
+                    onChange={(e) => setAgreedTerms(e.target.checked)}
+                    className="mt-0.5"
+                    required
+                  />
+                  <span>I agree to FirstGear&apos;s Terms &amp; Conditions and privacy policy.</span>
+                </label>
+              </>
             )}
 
             <Button type="submit" loading={loading} className="w-full">

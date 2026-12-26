@@ -62,6 +62,7 @@ export function Layout({
         { to: '/student/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
         { to: '/student/profile', label: 'My Profile', icon: <User className="h-4 w-4" /> },
         { to: '/student/course', label: 'My Course', icon: <BookOpen className="h-4 w-4" /> },
+        { to: '/student/courses', label: 'Explore Courses', icon: <BookOpen className="h-4 w-4" /> },
       ],
     },
     {
@@ -128,7 +129,7 @@ export function Layout({
       label: 'Office & Billing',
       items: [
         { to: '/office/reports', label: 'Owner Dashboard', icon: <BarChart3 className="h-4 w-4" />, roles: ['staff'] },
-        { to: '/office/enquiries', label: 'Enquiries & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['staff'] },
+        { to: '/office/enquiries', label: 'Admissions & CRM', icon: <PhoneIncoming className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/students', label: 'Students & Docs', icon: <Users className="h-4 w-4" />, roles: ['staff', 'parent'] },
         { to: '/office/courses', label: 'Courses', icon: <BookOpen className="h-4 w-4" />, roles: ['staff'] },
         { to: '/office/enrollments', label: 'Enrollments', icon: <ClipboardList className="h-4 w-4" />, roles: ['staff'] },
