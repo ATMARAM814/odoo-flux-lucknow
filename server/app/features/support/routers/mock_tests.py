@@ -129,9 +129,14 @@ def get_scheduled_overview(
     """Unified Mock Tests & Theory Readiness view: lists ALL real learners from Supabase."""
     threshold = get_readiness_threshold(db)
 
-    # All real learners from office_learners + linked login accounts from core_users
+    # Only real learner accounts present in core_users (synced with Supabase)
     learner_rows = db.execute(
-        text("SELECT id, name, phone, email, document_status FROM office_learners ORDER BY id")
+        text(
+            "SELECT l.id, l.name, l.phone, l.email, l.document_status "
+            "FROM office_learners l "
+            "INNER JOIN core_users u ON u.learner_id = l.id AND u.role = 'learner' "
+            "ORDER BY l.id"
+        )
     ).mappings().all()
     user_rows = db.execute(
         text("SELECT learner_id, email FROM core_users WHERE role = 'learner' AND learner_id IS NOT NULL")

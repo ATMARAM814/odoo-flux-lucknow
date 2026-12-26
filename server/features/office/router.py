@@ -630,8 +630,24 @@ def list_learners(
         if not linked_ids:
             return []
         stmt = stmt.where(Learner.id.in_(linked_ids))
-    elif user.role == "mechanic":
-        raise OfficeError(403, "FORBIDDEN", "Mechanics cannot access student records.")
+    elif user.role in ("admin", "staff", "instructor"):
+        try:
+            from app.core.database import SessionLocal as CoreSessionLocal
+            from app.core.models import User as CoreUser
+
+            with CoreSessionLocal() as core_db:
+                linked_learner_ids = [
+                    r[0]
+                    for r in core_db.query(CoreUser.learner_id)
+                    .filter(CoreUser.role == "learner", CoreUser.learner_id.is_not(None))
+                    .all()
+                ]
+            if linked_learner_ids:
+                stmt = stmt.where(Learner.id.in_(linked_learner_ids))
+            else:
+                return []
+        except Exception:
+            pass
 
     if q:
         like = f"%{q.strip()}%"

@@ -81,11 +81,22 @@ def get_admin_overview(
     settings_rows = db.query(SupportSetting).all()
 
     # --- Shared peer tables in the SAME Supabase DB ---
-    learners = _safe_rows(db, "SELECT id, name, phone, document_status, created_at FROM office_learners")
+    learners = _safe_rows(
+        db,
+        "SELECT l.id, l.name, l.phone, l.document_status, l.created_at "
+        "FROM office_learners l "
+        "INNER JOIN core_users u ON u.learner_id = l.id AND u.role = 'learner'",
+    )
     enrollments = _safe_rows(db, "SELECT id, learner_id, course_code, course_name_snapshot, price_paise_snapshot, status, created_at FROM office_enrollments")
     invoices = _safe_rows(db, "SELECT id, learner_id, total_paise, paid_paise, due_paise, status, created_at FROM office_invoices")
     payments = _safe_rows(db, "SELECT id, amount_paise, method, received_at FROM office_payments ORDER BY received_at DESC")
-    instructors = _safe_rows(db, "SELECT id, name, status, hourly_rate_paise FROM ops_instructors ORDER BY id")
+    instructors = _safe_rows(
+        db,
+        "SELECT i.id, i.name, i.status, i.hourly_rate_paise "
+        "FROM ops_instructors i "
+        "INNER JOIN core_users u ON u.instructor_id = i.id AND u.role = 'instructor' "
+        "ORDER BY i.id",
+    )
     lessons = _safe_rows(db, "SELECT id, learner_id, vehicle_id, instructor_id, kind, status, actual_minutes, scheduled_start FROM ops_lessons")
     assign_history = _safe_rows(db, "SELECT id, lesson_id, reason, created_at FROM ops_lesson_assignment_history ORDER BY created_at DESC LIMIT 15")
     enq_events = _safe_rows(db, "SELECT id, enquiry_id, event_type, summary, created_at FROM office_enquiry_events ORDER BY created_at DESC LIMIT 15")
@@ -729,7 +740,12 @@ def get_owner_summary(
         _safe_scalar(db, "SELECT COUNT(*) FROM support_vehicles WHERE status = 'available'")
     )
     available_instructors = int(
-        _safe_scalar(db, "SELECT COUNT(*) FROM ops_instructors WHERE status IN ('active', 'available')")
+        _safe_scalar(
+            db,
+            "SELECT COUNT(*) FROM ops_instructors i "
+            "INNER JOIN core_users u ON u.instructor_id = i.id AND u.role = 'instructor' "
+            "WHERE i.status IN ('active', 'available')",
+        )
     )
 
     # --- 5. Requires Attention alerts ---
