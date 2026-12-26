@@ -140,7 +140,10 @@ def update_fine(
     fine = db.query(TrafficFine).filter(TrafficFine.id == fine_id).first()
     if not fine:
         raise AppError(404, "FINE_NOT_FOUND", f"Fine '{fine_id}' not found")
-    for k, v in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    if fine.status == "paid" and updates.get("status") and updates["status"] != "paid":
+        raise AppError(409, "FINE_ALREADY_PAID", "A paid traffic fine cannot be reverted to unpaid.")
+    for k, v in updates.items():
         setattr(fine, k, v)
     db.commit()
     db.refresh(fine)

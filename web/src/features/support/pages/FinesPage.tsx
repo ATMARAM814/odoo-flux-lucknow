@@ -169,13 +169,13 @@ export function FinesPage() {
                         <Badge tone={f.status === 'paid' ? 'emerald' : 'rose'}>
                           {f.status === 'paid' ? 'Paid' : 'Unpaid'}
                         </Badge>
-                        {canManageStatus && (
+                        {canManageStatus && f.status !== 'paid' && (
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => updateStatus(f.id, f.status === 'paid' ? 'unpaid' : 'paid')}
+                            onClick={() => updateStatus(f.id, 'paid')}
                           >
-                            {f.status === 'paid' ? 'Mark Unpaid' : 'Mark Paid'}
+                            Mark Paid
                           </Button>
                         )}
                       </div>
