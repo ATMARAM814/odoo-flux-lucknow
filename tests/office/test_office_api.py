@@ -1,0 +1,287 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+from conftest import ADMIN, LEARNER_L01, LEARNER_L02, MECHANIC, PARENT_P01, STAFF
+
+
+def test_health_and_auth_enforcement(client):
+    assert client.get("/api/v1/office/health").status_code == 200
+    assert client.get("/api/v1/office/learners").status_code == 401
+    assert client.get("/api/v1/office/learners", headers=MECHANIC).status_code == 403
+
+
+def test_seeded_courses_and_price_snapshot_immutability(client):
+    resp = client.get("/api/v1/office/courses", headers=STAFF)
+    assert resp.status_code == 200
+    courses = {c["code"]: c for c in resp.json()}
+    assert set(courses.keys()) >= {"TWO", "CAR", "CAR_PLUS", "REFRESH"}
+    assert courses["TWO"]["pricePaise"] == 350000
+    assert courses["TWO"]["includedLessons"] == 10
+    assert courses["TWO"]["durationMin"] == 30
+    assert courses["CAR"]["pricePaise"] == 750000
+    assert courses["CAR"]["includedLessons"] == 20
+    assert courses["CAR"]["simulatorCount"] == 4
+    assert courses["CAR_PLUS"]["pricePaise"] == 1050000
+    assert courses["CAR_PLUS"]["includesLicenceAssistance"] is True
+    assert courses["REFRESH"]["pricePaise"] == 70000
+    assert courses["REFRESH"]["requiresExistingLicence"] is True
+
+    # Edit CAR_PLUS price to ₹12,000
+    upd = client.patch("/api/v1/office/courses/CAR_PLUS", json={"pricePaise": 1200000}, headers=ADMIN)
+    assert upd.status_code == 200
+    assert upd.json()["pricePaise"] == 1200000
+
+    # Existing enrollment E01 must preserve original ₹10,500 snapshot!
+    e01 = client.get("/api/v1/office/enrollments/E01", headers=STAFF)
+    assert e01.status_code == 200
+    assert e01.json()["pricePaise"] == 1050000
+
+
+def test_enquiry_duplicate_warning_trial_and_conversion(client):
+    # Create enquiry with duplicate phone number (Rahul's sibling) -> warns, does NOT merge
+    dup = client.post(
+        "/api/v1/office/enquiries",
+        json={
+            "source": "whatsapp",
+            "studentName": "Rohan Sharma",
+            "age": 18,
+            "phone": "9822011001",
+            "preferredVehicleType": "scooter",
+        },
+        headers=STAFF,
+    )
+    assert dup.status_code == 201
+    data = dup.json()
+    assert data["duplicatePhoneWarning"] is True
+    assert "L01" in data["matchingLearnerIds"]
+    assert data["learnerId"] != "L01"
+
+    # Request trial lesson for L03 (ENQ03) and convert to enrollment
+    today = date.today()
+    trial_resp = client.post(
+        "/api/v1/office/enquiries/ENQ03/request-trial",
+        json={
+            "start": f"{today.isoformat()}T09:00:00+05:30",
+            "end": f"{today.isoformat()}T09:45:00+05:30",
+            "vehicleId": "V02",
+            "instructorId": "I02",
+            "notes": "Calm on clutch",
+        },
+        headers=STAFF,
+    )
+    assert trial_resp.status_code == 200
+    assert trial_resp.json()["enquiry"]["stage"] == "trial_requested"
+    assert trial_resp.json()["booking"]["kind"] == "trial"
+
+    conv = client.post(
+        "/api/v1/office/enquiries/ENQ03/convert",
+        json={"courseCode": "CAR", "paymentPlan": "half_split", "createInvoice": True},
+        headers=STAFF,
+    )
+    assert conv.status_code == 201
+    assert conv.json()["learnerId"] == "L03"
+    assert conv.json()["courseCode"] == "CAR"
+
+    enq03 = client.get("/api/v1/office/enquiries/ENQ03", headers=STAFF).json()
+    assert enq03["stage"] == "converted"
+    assert len(enq03["events"]) >= 3
+
+
+def test_refresher_requires_existing_licence_confirmation(client):
+    bad = client.post(
+        "/api/v1/office/enrollments",
+        json={"learnerId": "L03", "courseCode": "REFRESH", "existingLicenceConfirmed": False},
+        headers=STAFF,
+    )
+    assert bad.status_code == 422
+    assert bad.json()["code"] == "EXISTING_LICENCE_REQUIRED"
+
+    ok = client.post(
+        "/api/v1/office/enrollments",
+        json={"learnerId": "L03", "courseCode": "REFRESH", "existingLicenceConfirmed": True},
+        headers=STAFF,
+    )
+    assert ok.status_code == 201
+
+
+def test_parent_and_learner_access_isolation(client):
+    # P01 linked to L01 only
+    assert client.get("/api/v1/office/learners/L01", headers=PARENT_P01).status_code == 200
+    assert client.get("/api/v1/office/learners/L02", headers=PARENT_P01).status_code == 403
+    assert client.get("/api/v1/office/learners", headers=PARENT_P01).json()[0]["id"] == "L01"
+    assert client.get("/api/v1/office/parent-links?parentUserId=P01", headers=PARENT_P01).status_code == 200
+
+    # Unrelated learner cannot view another learner's docs or invoices
+    assert client.get("/api/v1/office/learners/L01/documents", headers=LEARNER_L02).status_code == 403
+    assert client.get("/api/v1/office/invoices/INV01", headers=LEARNER_L02).status_code == 403
+    assert client.get("/api/v1/office/learners/L01", headers=LEARNER_L01).status_code == 200
+
+
+def test_document_upload_verify_and_digital_signature(client):
+    # Upload synthetic PNG for L03
+    png_bytes = b"\x89PNG\r\n\x1a\nfake-synthetic-doc"
+    up = client.post(
+        "/api/v1/office/learners/L03/documents",
+        data={"docType": "id_proof", "title": "Demo ID Card"},
+        files={"file": ("demo_id.png", png_bytes, "image/png")},
+        headers=STAFF,
+    )
+    assert up.status_code == 201
+    doc_id = up.json()["id"]
+    assert up.json()["status"] == "received"
+
+    # Unrelated learner cannot fetch binary file
+    assert client.get(f"/api/v1/office/documents/{doc_id}/file", headers=LEARNER_L01).status_code == 403
+    assert client.get(f"/api/v1/office/documents/{doc_id}/file", headers=STAFF).status_code == 200
+
+    # Verify doc
+    ver = client.patch(f"/api/v1/office/documents/{doc_id}/verify", json={"status": "verified"}, headers=STAFF)
+    assert ver.status_code == 200
+    assert ver.json()["status"] == "verified"
+
+    # Digital signature persists
+    sig_data = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    sig = client.post(
+        "/api/v1/office/learners/L03/signature",
+        json={"signatureDataUrl": sig_data, "signerName": "Arjun Mehta"},
+        headers=STAFF,
+    )
+    assert sig.status_code == 201
+    docs = client.get("/api/v1/office/learners/L03/documents", headers=STAFF).json()
+    assert any(d["docType"] == "enrollment_signature" and d["signatureDataUrl"] == sig_data for d in docs)
+
+
+def test_billing_partial_payment_idempotency_gst_and_guards(client):
+    # Initial INV01: ₹10,500 total, ₹5,250 paid, ₹5,250 due
+    bal = client.get("/api/v1/office/balance?enrollmentId=E01", headers=STAFF).json()
+    assert bal["totalPaise"] == 1050000
+    assert bal["paidPaise"] == 525000
+    assert bal["duePaise"] == 525000
+
+    # Negative payment rejected
+    neg = client.post(
+        "/api/v1/office/invoices/INV01/payments",
+        json={"amountPaise": -5000, "method": "cash"},
+        headers=STAFF,
+    )
+    assert neg.status_code == 422
+
+    # Overpayment rejected
+    over = client.post(
+        "/api/v1/office/invoices/INV01/payments",
+        json={"amountPaise": 600000, "method": "upi"},
+        headers=STAFF,
+    )
+    assert over.status_code == 409
+
+    # Double-charging licence assistance on CAR_PLUS rejected
+    dup_lic = client.post(
+        "/api/v1/office/invoices/INV01/items",
+        json={"category": "licence_service", "description": "Licence help", "unitPricePaise": 150000},
+        headers=STAFF,
+    )
+    assert dup_lic.status_code == 409
+    assert dup_lic.json()["code"] == "DUPLICATE_LICENCE_ASSISTANCE"
+
+    # Idempotent payment: sending same Idempotency-Key twice changes balance only once
+    headers_idem = {**STAFF, "Idempotency-Key": "pay-e01-final-001"}
+    p1 = client.post(
+        "/api/v1/office/invoices/INV01/payments",
+        json={"amountPaise": 525000, "method": "upi", "reference": "UPI/FINAL/01"},
+        headers=headers_idem,
+    )
+    assert p1.status_code == 201
+    p2 = client.post(
+        "/api/v1/office/invoices/INV01/payments",
+        json={"amountPaise": 525000, "method": "upi", "reference": "UPI/FINAL/01"},
+        headers=headers_idem,
+    )
+    assert p2.status_code == 201
+    assert p1.json()["id"] == p2.json()["id"]
+
+    inv1 = client.get("/api/v1/office/invoices/INV01", headers=STAFF).json()
+    assert inv1["paidPaise"] == 1050000
+    assert inv1["duePaise"] == 0
+    assert inv1["status"] == "paid"
+
+    # GST Exclusive + separate Government pass-through fee calculation check
+    gst_inv = client.post(
+        "/api/v1/office/invoices",
+        json={
+            "learnerId": "L03",
+            "gstRateBps": 1800,
+            "gstInclusive": False,
+            "items": [
+                {"category": "course", "description": "Course Fee", "unitPricePaise": 100000},
+                {"category": "govt_fee", "description": "RTO Fee", "unitPricePaise": 50000},
+            ],
+        },
+        headers=STAFF,
+    )
+    assert gst_inv.status_code == 201
+    g = gst_inv.json()
+    assert g["subtotalPaise"] == 100000
+    assert g["gstPaise"] == 18000  # 18% only on school charge, NOT govt fee
+    assert g["govtFeePaise"] == 50000
+    assert g["totalPaise"] == 168000
+
+
+def test_charge_sync_is_idempotent(client):
+    r1 = client.post("/api/v1/office/charges/sync", json={}, headers=STAFF)
+    assert r1.status_code == 200
+    assert r1.json()["importedCount"] == 2  # EX01 (₹450) + RF01 (₹700)
+
+    r2 = client.post("/api/v1/office/charges/sync", json={}, headers=STAFF)
+    assert r2.status_code == 200
+    assert r2.json()["importedCount"] == 0
+    assert r2.json()["skippedDuplicates"] == 2
+
+
+def test_instructor_payroll_calculation_and_exclusions(client):
+    resp = client.get("/api/v1/office/payroll?period=month", headers=STAFF)
+    assert resp.status_code == 200
+    data = resp.json()
+    by_id = {i["instructorId"]: i for i in data["instructors"]}
+
+    # I02 has 11 completed road lessons (45m) + 1 completed extra (45m) = 12 * 45 = 540 min = 9 hrs * ₹200 = ₹1,800
+    # CXL01 (cancelled), B12 (booked), and RTO01 (non-teaching rto) MUST be excluded!
+    i02 = by_id["I02"]
+    assert i02["completedLessonCount"] == 12
+    assert i02["excludedLessonCount"] == 3
+    assert i02["totalActualMinutes"] == 540
+    assert i02["earningsPaise"] == 180000
+
+    # Verify single 45-min lesson at ₹200/hr == ₹150 (15000 paise)
+    assert i02["lessons"][0]["earningsPaise"] == 15000
+
+
+def test_owner_report_metrics_and_zero_denominator_handling(client):
+    d = date.today()
+    # Wide range containing seeded month fixtures (3/4 enquiries converted = 75%, 1/2 first attempts passed = 50%)
+    resp = client.get(
+        f"/api/v1/office/reports/owner?period=custom&from={(d - timedelta(days=20)).isoformat()}&to={d.isoformat()}",
+        headers=STAFF,
+    )
+    assert resp.status_code == 200
+    r = resp.json()
+    assert r["totalEnquiries"] == 4
+    assert r["convertedEnquiries"] == 3
+    assert r["conversionRatePercent"] == 75.0
+    assert r["firstAttemptTotal"] == 2
+    assert r["firstAttemptPassed"] == 1
+    assert r["firstAttemptPassRatePercent"] == 50.0
+    assert r["govtFeePassThroughPaise"] == 50000
+    assert r["fleetBreakdownCount"] == 3  # V03 (1) + V07 (2)
+    assert r["totalBilledPaise"] == r["schoolIncomeBilledPaise"] + r["govtFeePassThroughPaise"]
+
+    # Empty future date range -> zero denominators return null gracefully
+    future = d + timedelta(days=90)
+    empty = client.get(
+        f"/api/v1/office/reports/owner?period=custom&from={future.isoformat()}&to={future.isoformat()}",
+        headers=STAFF,
+    )
+    assert empty.status_code == 200
+    er = empty.json()
+    assert er["totalEnquiries"] == 0
+    assert er["conversionRatePercent"] is None
+    assert er["firstAttemptPassRatePercent"] is None
