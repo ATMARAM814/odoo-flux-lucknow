@@ -9,6 +9,7 @@ export const InstructorProgressPage: React.FC = () => {
   const { user } = useAuth()
   const canGiveFeedback = user?.role === 'instructor'
   const [lessons, setLessons] = useState<Lesson[]>([])
+  const [filterTab, setFilterTab] = useState<'all' | 'booked' | 'pending' | 'reviewed'>('all')
   const [selected, setSelected] = useState<Lesson | null>(null)
   const [skillsCatalog, setSkillsCatalog] = useState<{ car: { code: string; label: string }[]; scooter: { code: string; label: string }[] }>({ car: [], scooter: [] })
   const [ratings, setRatings] = useState<Record<string, number>>({})
@@ -30,7 +31,7 @@ export const InstructorProgressPage: React.FC = () => {
         opsApi.listLessons(user?.role === 'instructor' && user.instructorId ? { instructorId: user.instructorId } : {}),
       ])
       setSkillsCatalog(meta.skills)
-      setLessons(ls.filter((l) => l.status === 'booked' || l.status === 'completed').slice(-12).reverse())
+      setLessons(ls.filter((l) => l.status === 'booked' || l.status === 'completed').reverse())
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -44,12 +45,16 @@ export const InstructorProgressPage: React.FC = () => {
 
   const openLesson = (l: Lesson) => {
     setSelected(l)
-    setActualMinutes(l.vehicleType === 'scooter' ? 30 : 45)
-    setDriverId(l.learnerId)
+    setActualMinutes(l.actualMinutes || (l.vehicleType === 'scooter' ? 30 : 45))
+    setDriverId(l.driverId || l.learnerId)
     const list = l.vehicleType === 'scooter' ? skillsCatalog.scooter : skillsCatalog.car
+    const savedMap = new Map((l.feedback?.skillRatings || []).map((sr) => [sr.skillCode, sr.rating]))
     const init: Record<string, number> = {}
-    list.forEach((s) => { init[s.code] = 3 })
+    list.forEach((s) => { init[s.code] = savedMap.get(s.code) ?? 3 })
     setRatings(init)
+    setWeaknesses(l.feedback?.weaknesses || '')
+    setFeedbackText(l.feedback?.feedbackText || '')
+    setNextPractice(l.feedback?.recommendedNextPractice || '')
     setNotice(null)
     setError(null)
   }
@@ -101,30 +106,84 @@ export const InstructorProgressPage: React.FC = () => {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="space-y-3">
-          <h3 className="text-base font-semibold text-navy-900 dark:text-white">Select a Lesson</h3>
-          <div className="space-y-2">
-            {lessons.map((l) => (
-              <button
-                key={l.id}
-                onClick={() => openLesson(l)}
-                className={`flex w-full items-center justify-between rounded-lg border p-3 text-left transition ${
-                  selected?.id === l.id
-                    ? 'border-teal-600 bg-teal-50 dark:bg-teal-700/20'
-                    : 'border-slate-200 hover:bg-slate-50 dark:border-navy-700 dark:hover:bg-navy-800'
-                }`}
-              >
-                <div>
-                  <div className="text-sm font-semibold text-navy-900 dark:text-white">
-                    {l.id} • {l.learnerName || l.learnerId}
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {formatDateIST(l.start)} • {formatTimeIST(l.start)}–{formatTimeIST(l.end)} • {l.vehicleId || 'No vehicle'}
-                  </div>
-                </div>
-                <Badge variant={l.status === 'completed' ? 'navy' : 'teal'}>{l.status}</Badge>
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-semibold text-navy-900 dark:text-white">Select a Lesson</h3>
           </div>
+          {(() => {
+            const bookedCount = lessons.filter((l) => l.status === 'booked').length
+            const pendingCount = lessons.filter((l) => l.status === 'completed' && !l.hasFeedback).length
+            const reviewedCount = lessons.filter((l) => l.hasFeedback).length
+            const filteredLessons = lessons.filter((l) => {
+              if (filterTab === 'booked') return l.status === 'booked'
+              if (filterTab === 'pending') return l.status === 'completed' && !l.hasFeedback
+              if (filterTab === 'reviewed') return l.hasFeedback
+              return true
+            })
+            return (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    ['all', `All (${lessons.length})`],
+                    ['booked', `Booked (${bookedCount})`],
+                    ['pending', `Review Pending (${pendingCount})`],
+                    ['reviewed', `Reviewed (${reviewedCount})`],
+                  ] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFilterTab(key)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                        filterTab === key
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="max-h-[540px] space-y-2 overflow-y-auto pr-1">
+                  {filteredLessons.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-500">No lessons in this category.</p>
+                  ) : filteredLessons.map((l) => {
+                    const badgeLabel =
+                      l.status === 'booked'
+                        ? 'Booked'
+                        : l.hasFeedback
+                        ? 'Reviewed'
+                        : 'Review Pending'
+                    const badgeVariant =
+                      l.status === 'booked'
+                        ? 'teal'
+                        : l.hasFeedback
+                        ? 'navy'
+                        : 'amber'
+                    return (
+                      <button
+                        key={l.id}
+                        onClick={() => openLesson(l)}
+                        className={`flex w-full items-center justify-between rounded-lg border p-3 text-left transition ${
+                          selected?.id === l.id
+                            ? 'border-teal-600 bg-teal-50 dark:bg-teal-700/20'
+                            : 'border-slate-200 hover:bg-slate-50 dark:border-navy-700 dark:hover:bg-navy-800'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-sm font-semibold text-navy-900 dark:text-white">
+                            {l.id} • {l.learnerName || l.learnerId}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {formatDateIST(l.start)} • {formatTimeIST(l.start)}–{formatTimeIST(l.end)} • {l.vehicleId || 'No vehicle'}
+                          </div>
+                        </div>
+                        <Badge variant={badgeVariant}>{badgeLabel}</Badge>
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )
+          })()}
         </Card>
 
         <Card>
@@ -183,11 +242,16 @@ export const InstructorProgressPage: React.FC = () => {
             </div>
           ) : (
             <form onSubmit={handleCompleteAndSave} className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-bold text-navy-900 dark:text-white">
                   {selected.id} — {selected.learnerName}
                 </h3>
-                <Badge variant="navy">{selected.vehicleType}</Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={selected.status === 'booked' ? 'teal' : selected.hasFeedback ? 'navy' : 'amber'}>
+                    {selected.status === 'booked' ? 'Booked' : selected.hasFeedback ? 'Reviewed' : 'Review Pending'}
+                  </Badge>
+                  <Badge variant="navy">{selected.vehicleType}</Badge>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
