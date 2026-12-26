@@ -1,0 +1,141 @@
+import type {
+  ChargeSyncResult,
+  Course,
+  DemoUser,
+  DocumentRecord,
+  Enquiry,
+  Enrollment,
+  Invoice,
+  Learner,
+  LearnerOverview,
+  OfficeSettings,
+  OwnerReport,
+  ParentLink,
+  Payment,
+  PayrollReport,
+} from "./types";
+
+let currentUserId = "U_ADMIN";
+
+export function setApiUserId(userId: string): void {
+  currentUserId = userId;
+}
+
+export function getApiUserId(): string {
+  return currentUserId;
+}
+
+async function req<T>(
+  path: string,
+  options: RequestInit = {},
+  idempotencyKey?: string
+): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  headers.set("X-User-Id", currentUserId);
+  if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  const resp = await fetch(`/api/v1/office${path}`, { ...options, headers });
+  if (!resp.ok) {
+    let msg = `Request failed (${resp.status})`;
+    try {
+      const err = await resp.json();
+      if (err?.message) msg = err.message;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg);
+  }
+  return resp.json() as Promise<T>;
+}
+
+export const officeApi = {
+  getHealth: () => req<{ status: string; mockPeers: boolean; demoDate: string }>("/health"),
+  getDemoUsers: () => req<DemoUser[]>("/demo-users"),
+  getSettings: () => req<OfficeSettings>("/settings"),
+  updateSettings: (body: Partial<OfficeSettings>) =>
+    req<OfficeSettings>("/settings", { method: "PATCH", body: JSON.stringify(body) }),
+
+  // Enquiries
+  listEnquiries: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return req<Enquiry[]>(`/enquiries${qs ? `?${qs}` : ""}`);
+  },
+  createEnquiry: (body: any) =>
+    req<Enquiry>("/enquiries", { method: "POST", body: JSON.stringify(body) }),
+  updateEnquiry: (id: string, body: any) =>
+    req<Enquiry>(`/enquiries/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  requestTrial: (id: string, body: any) =>
+    req<{ enquiry: Enquiry; booking: any }>(`/enquiries/${id}/request-trial`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  convertEnquiry: (id: string, body: any) =>
+    req<Enrollment>(`/enquiries/${id}/convert`, { method: "POST", body: JSON.stringify(body) }),
+
+  // Learners & Parent Links
+  listLearners: (q = "") => req<Learner[]>(`/learners${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  createLearner: (body: any) =>
+    req<Learner>("/learners", { method: "POST", body: JSON.stringify(body) }),
+  getLearnerOverview: (id: string) => req<LearnerOverview>(`/learners/${id}/overview`),
+  updateLearner: (id: string, body: any) =>
+    req<Learner>(`/learners/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  createParentLink: (body: any) =>
+    req<ParentLink>("/parent-links", { method: "POST", body: JSON.stringify(body) }),
+
+  // Courses
+  listCourses: () => req<Course[]>("/courses"),
+  createCourse: (body: any) =>
+    req<Course>("/courses", { method: "POST", body: JSON.stringify(body) }),
+  updateCourse: (id: string, body: any) =>
+    req<Course>(`/courses/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+
+  // Enrollments
+  listEnrollments: (learnerId = "") =>
+    req<Enrollment[]>(`/enrollments${learnerId ? `?learnerId=${encodeURIComponent(learnerId)}` : ""}`),
+  createEnrollment: (body: any) =>
+    req<Enrollment>("/enrollments", { method: "POST", body: JSON.stringify(body) }),
+
+  // Documents & Signatures
+  uploadDocument: (learnerId: string, docType: string, title: string, file: File) => {
+    const fd = new FormData();
+    fd.append("docType", docType);
+    fd.append("title", title);
+    fd.append("file", file);
+    return req<DocumentRecord>(`/learners/${learnerId}/documents`, { method: "POST", body: fd });
+  },
+  verifyDocument: (docId: string, status: "received" | "verified" | "rejected", notes?: string) =>
+    req<DocumentRecord>(`/documents/${docId}/verify`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, notes }),
+    }),
+  saveSignature: (learnerId: string, signatureDataUrl: string, signerName?: string) =>
+    req<DocumentRecord>(`/learners/${learnerId}/signature`, {
+      method: "POST",
+      body: JSON.stringify({ signatureDataUrl, signerName }),
+    }),
+
+  // Billing & Payments
+  listInvoices: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return req<Invoice[]>(`/invoices${qs ? `?${qs}` : ""}`);
+  },
+  createInvoice: (body: any) =>
+    req<Invoice>("/invoices", { method: "POST", body: JSON.stringify(body) }),
+  addInvoiceItem: (invoiceId: string, body: any) =>
+    req<Invoice>(`/invoices/${invoiceId}/items`, { method: "POST", body: JSON.stringify(body) }),
+  recordPayment: (invoiceId: string, body: any, idemKey: string) =>
+    req<Payment>(`/invoices/${invoiceId}/payments`, { method: "POST", body: JSON.stringify(body) }, idemKey),
+  syncCharges: () => req<ChargeSyncResult>("/charges/sync", { method: "POST", body: JSON.stringify({}) }),
+
+  // Payroll & Owner Reports
+  getPayroll: (params: Record<string, string>) => {
+    const qs = new URLSearchParams(params).toString();
+    return req<PayrollReport>(`/payroll?${qs}`);
+  },
+  getOwnerReport: (params: Record<string, string>) => {
+    const qs = new URLSearchParams(params).toString();
+    return req<OwnerReport>(`/reports/owner?${qs}`);
+  },
+};

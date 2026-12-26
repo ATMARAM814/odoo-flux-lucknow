@@ -20,6 +20,6 @@ def test_health_and_auth_roles(client, auth_headers):
     assert bad.status_code == 401
     assert "code" in bad.json() and "message" in bad.json()
 
-    # Peer placeholders exist
+    # Peer routers mounted
     assert client.get("/api/v1/office/status").status_code == 200
-    assert client.get("/api/v1/operations/status").status_code == 200
+    assert client.get("/api/v1/operations/instructors").status_code in (200, 401)
