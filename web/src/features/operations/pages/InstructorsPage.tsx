@@ -19,6 +19,63 @@ export const InstructorsPage: React.FC = () => {
   const [leaveType, setLeaveType] = useState<'sick' | 'planned'>('sick')
   const [leaveReason, setLeaveReason] = useState('Called in sick')
   const [endingLeaveId, setEndingLeaveId] = useState<string | null>(null)
+  const [shiftTarget, setShiftTarget] = useState<Instructor | null>(null)
+  const [savingShifts, setSavingShifts] = useState(false)
+  const [morningStart, setMorningStart] = useState('06:00')
+  const [morningEnd, setMorningEnd] = useState('13:00')
+  const [eveningStart, setEveningStart] = useState('13:00')
+  const [eveningEnd, setEveningEnd] = useState('20:00')
+  const [dayShifts, setDayShifts] = useState<Record<number, { morning: boolean; evening: boolean }>>({})
+
+  const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat (Weekend)', 'Sun (Weekend)']
+
+  const openShiftModal = (ins: Instructor) => {
+    setShiftTarget(ins)
+    const firstM = ins.shifts.find((s) => s.shiftType === 'morning')
+    const firstE = ins.shifts.find((s) => s.shiftType === 'evening')
+    setMorningStart(firstM?.startTime || '06:00')
+    setMorningEnd(firstM?.endTime || '13:00')
+    setEveningStart(firstE?.startTime || '13:00')
+    setEveningEnd(firstE?.endTime || '20:00')
+    const grid: Record<number, { morning: boolean; evening: boolean }> = {}
+    for (let d = 0; d < 7; d++) {
+      grid[d] = {
+        morning: ins.shifts.some((s) => s.dayOfWeek === d && s.shiftType === 'morning' && s.isActive),
+        evening: ins.shifts.some((s) => s.dayOfWeek === d && s.shiftType === 'evening' && s.isActive),
+      }
+    }
+    setDayShifts(grid)
+    setError(null)
+    setNotice(null)
+  }
+
+  const submitShifts = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!shiftTarget) return
+    const payload: { dayOfWeek: number; shiftType: 'morning' | 'evening'; startTime: string; endTime: string; isActive: boolean }[] = []
+    for (let d = 0; d < 7; d++) {
+      const ds = dayShifts[d] || { morning: false, evening: false }
+      if (ds.morning) {
+        payload.push({ dayOfWeek: d, shiftType: 'morning', startTime: morningStart, endTime: morningEnd, isActive: true })
+      }
+      if (ds.evening) {
+        payload.push({ dayOfWeek: d, shiftType: 'evening', startTime: eveningStart, endTime: eveningEnd, isActive: true })
+      }
+    }
+    setSavingShifts(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await opsApi.updateShifts(shiftTarget.id, payload)
+      setNotice(`Updated shifts for ${shiftTarget.name} (${shiftTarget.id}).`)
+      setShiftTarget(null)
+      await load()
+    } catch (err: any) {
+      setError(err.message || 'Failed to update shifts')
+    } finally {
+      setSavingShifts(false)
+    }
+  }
   const [accountTarget, setAccountTarget] = useState<Instructor | null>(null)
   const [accountEmail, setAccountEmail] = useState('')
   const [accountPassword, setAccountPassword] = useState('')
@@ -269,6 +326,9 @@ export const InstructorsPage: React.FC = () => {
                     <Badge variant="slate">{ins.gender}</Badge>
                     {hasMorning && <Badge variant="teal">Morning</Badge>}
                     {hasEvening && <Badge variant="amber">Evening</Badge>}
+                    {ins.shifts.some((s) => (s.dayOfWeek === 5 || s.dayOfWeek === 6) && s.isActive) && (
+                      <Badge variant="navy">Weekend</Badge>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2.5 text-center dark:bg-navy-800/70">
@@ -301,6 +361,12 @@ export const InstructorsPage: React.FC = () => {
 
                 {canManage && (
                   <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-2.5 dark:border-navy-700">
+                    {user?.role === 'admin' && (
+                      <Button variant="secondary" size="sm" onClick={() => openShiftModal(ins)}>
+                        <Clock className="h-3.5 w-3.5" />
+                        Edit Shifts
+                      </Button>
+                    )}
                     <Button variant="secondary" size="sm" onClick={() => openAccountModal(ins)}>
                       <UserPlus className="h-3.5 w-3.5" />
                       Create Account
@@ -529,6 +595,151 @@ export const InstructorsPage: React.FC = () => {
                 <Button type="button" variant="secondary" onClick={() => setAddOpen(false)}>Cancel</Button>
                 <Button type="submit" disabled={addingInstructor}>
                   {addingInstructor ? 'Adding...' : 'Add Instructor'}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {shiftTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="max-h-[90vh] w-full max-w-xl overflow-y-auto space-y-4">
+            <h3 className="text-base font-bold text-navy-900 dark:text-white">
+              Manage Shifts &amp; Weekend — {shiftTarget.name} ({shiftTarget.id})
+            </h3>
+            <form onSubmit={submitShifts} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-slate-200 p-3 dark:border-navy-700 space-y-2">
+                  <p className="text-xs font-semibold text-teal-700 dark:text-teal-300">Morning Shift Hours</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="time"
+                      value={morningStart}
+                      onChange={(e) => setMorningStart(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+                    />
+                    <input
+                      type="time"
+                      value={morningEnd}
+                      onChange={(e) => setMorningEnd(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+                    />
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 p-3 dark:border-navy-700 space-y-2">
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Evening Shift Hours</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="time"
+                      value={eveningStart}
+                      onChange={(e) => setEveningStart(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+                    />
+                    <input
+                      type="time"
+                      value={eveningEnd}
+                      onChange={(e) => setEveningEnd(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const next: Record<number, { morning: boolean; evening: boolean }> = {}
+                    for (let d = 0; d < 7; d++) next[d] = { morning: d < 5, evening: d < 5 }
+                    setDayShifts(next)
+                  }}
+                >
+                  Weekdays Only (Mon–Fri)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setDayShifts((prev) => ({
+                      ...prev,
+                      5: { morning: true, evening: true },
+                      6: { morning: true, evening: true },
+                    }))
+                  }}
+                >
+                  Enable Weekend (Sat–Sun)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setDayShifts((prev) => ({
+                      ...prev,
+                      5: { morning: false, evening: false },
+                      6: { morning: false, evening: false },
+                    }))
+                  }}
+                >
+                  Disable Weekend (Sat–Sun)
+                </Button>
+              </div>
+
+              <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-navy-700">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 dark:bg-navy-800/60 text-slate-600 dark:text-slate-300">
+                    <tr>
+                      <th className="px-3 py-2 text-left">Day</th>
+                      <th className="px-3 py-2 text-center">Morning ({morningStart}–{morningEnd})</th>
+                      <th className="px-3 py-2 text-center">Evening ({eveningStart}–{eveningEnd})</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-navy-700">
+                    {DAY_NAMES.map((dayLabel, d) => {
+                      const ds = dayShifts[d] || { morning: false, evening: false }
+                      const isWeekend = d >= 5
+                      return (
+                        <tr key={dayLabel} className={isWeekend ? 'bg-amber-50/40 dark:bg-amber-950/10' : ''}>
+                          <td className="px-3 py-2 font-medium text-navy-900 dark:text-white">{dayLabel}</td>
+                          <td className="px-3 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={ds.morning}
+                              onChange={(e) =>
+                                setDayShifts((prev) => ({
+                                  ...prev,
+                                  [d]: { ...(prev[d] || { morning: false, evening: false }), morning: e.target.checked },
+                                }))
+                              }
+                            />
+                          </td>
+                          <td className="px-3 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={ds.evening}
+                              onChange={(e) =>
+                                setDayShifts((prev) => ({
+                                  ...prev,
+                                  [d]: { ...(prev[d] || { morning: false, evening: false }), evening: e.target.checked },
+                                }))
+                              }
+                            />
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="secondary" onClick={() => setShiftTarget(null)}>Cancel</Button>
+                <Button type="submit" disabled={savingShifts}>
+                  {savingShifts ? 'Saving...' : 'Save Shifts'}
                 </Button>
               </div>
             </form>
