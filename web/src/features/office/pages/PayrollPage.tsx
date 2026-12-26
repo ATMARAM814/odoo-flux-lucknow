@@ -473,7 +473,7 @@ export function PayrollPage() {
               <thead>
                 <tr>
                   <th>ID</th>
-                  <th>Instructor</th>
+                  <th>Staff / Instructor</th>
                   <th className="num">Rate/Hr</th>
                   <th className="num">Lessons</th>
                   <th className="num">Min</th>

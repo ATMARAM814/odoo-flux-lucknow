@@ -450,11 +450,11 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
             return (
               <div className="space-y-4">
                 <div className="space-y-3">
-                  <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200 dark:border-navy-800 bg-white dark:bg-navy-900 p-1 shadow-sm">
+                  <div className="flex w-full items-center gap-1 rounded-xl border border-slate-200 dark:border-navy-800 bg-white dark:bg-navy-900 p-1 shadow-sm">
                     <button
                       type="button"
                       onClick={() => setPeopleSubTab('staff')}
-                      className={`w-full rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                      className={`rounded-lg px-4 py-2 text-xs font-semibold transition whitespace-nowrap ${
                         peopleSubTab === 'staff'
                           ? 'bg-teal-600 text-white shadow-sm'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
@@ -465,7 +465,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                     <button
                       type="button"
                       onClick={() => setPeopleSubTab('users')}
-                      className={`w-full rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                      className={`rounded-lg px-4 py-2 text-xs font-semibold transition whitespace-nowrap ${
                         peopleSubTab === 'users'
                           ? 'bg-teal-600 text-white shadow-sm'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
@@ -495,7 +495,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                             <th className="px-4 py-3 text-left">Name</th>
                             <th className="px-4 py-3 text-left">Email</th>
                             <th className="px-4 py-3 text-left">Role</th>
-                            <th className="px-4 py-3 text-left">Instructor ID</th>
+                            <th className="px-4 py-3 text-left">Staff / Employee ID</th>
                             <th className="px-4 py-3 text-right">Action</th>
                           </tr>
                         </thead>
@@ -515,7 +515,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                                   ))}
                                 </select>
                               </td>
-                              <td className="px-4 py-3 text-xs text-slate-500">{u.instructorId || '—'}</td>
+                              <td className="px-4 py-3 text-xs text-slate-500">{u.instructorId || u.id}</td>
                               <td className="px-4 py-3 text-right">
                                 {u.id !== currentUser?.userId && (
                                   <Button size="sm" variant="ghost" onClick={() => handleDeleteUser(u)} title="Remove staff account">

@@ -366,6 +366,48 @@ def get_payroll_summary(
     instructors, lessons, source, peer_error = _fetch_real_operations(peer)
     excluded_by_ins = _sync_earnings(db, instructors, lessons)
 
+    # Filter to real staff & instructor accounts present in core_users
+    try:
+        from app.core.database import SessionLocal as CoreSessionLocal
+        from app.core.models import User as CoreUser
+
+        with CoreSessionLocal() as core_db:
+            real_accounts = (
+                core_db.query(CoreUser)
+                .filter(CoreUser.role.in_(["instructor", "staff"]))
+                .all()
+            )
+            linked_inst_ids = {
+                u.instructor_id for u in real_accounts if u.role == "instructor" and u.instructor_id
+            }
+            staff_users = [u for u in real_accounts if u.role == "staff"]
+
+        if linked_inst_ids or staff_users:
+            instructors = [i for i in instructors if str(i["id"]) in linked_inst_ids]
+            existing_ids = {str(i["id"]) for i in instructors}
+            for su in staff_users:
+                if su.id not in existing_ids:
+                    latest_rate = db.execute(
+                        select(InstructorRateHistory.new_rate_paise)
+                        .where(InstructorRateHistory.instructor_id == su.id)
+                        .order_by(
+                            InstructorRateHistory.effective_date.desc(),
+                            InstructorRateHistory.created_at.desc(),
+                        )
+                    ).scalars().first()
+                    instructors.append(
+                        {
+                            "id": su.id,
+                            "name": su.name,
+                            "phone": None,
+                            "email": su.email,
+                            "hourlyRatePaise": int(latest_rate or 0),
+                            "status": "active",
+                        }
+                    )
+    except Exception:
+        pass
+
     # Fetch period earnings & all-time payout balances in bulk
     period_earnings = db.execute(
         select(InstructorLessonEarning)

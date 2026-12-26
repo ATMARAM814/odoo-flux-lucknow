@@ -446,9 +446,14 @@ def licences_overview(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
-    """Unified LL + PDL + RTO tracking dashboard backed by ALL real learners in office_learners."""
+    """Unified LL + PDL + RTO tracking dashboard backed by real learner accounts in core_users."""
     rows = db.execute(
-        text("SELECT id, name, phone, email FROM office_learners ORDER BY id")
+        text(
+            "SELECT l.id, l.name, l.phone, l.email "
+            "FROM office_learners l "
+            "INNER JOIN core_users u ON u.learner_id = l.id AND u.role = 'learner' "
+            "ORDER BY l.id"
+        )
     ).mappings().all()
     cases = db.query(LicenceCase).all()
     case_by_learner = {c.learner_id: c for c in cases}
