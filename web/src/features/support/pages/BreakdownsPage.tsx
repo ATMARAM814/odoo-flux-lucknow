@@ -142,14 +142,10 @@ export function BreakdownsPage() {
         subtitle={
           canReport
             ? 'Report an on-road vehicle breakdown immediately to alert maintenance and reassign upcoming lessons'
-            : 'Real-time feed of vehicle breakdowns reported by instructors · Auto-refreshes every 15 seconds'
+            : 'Real-time feed of vehicle breakdowns reported by instructors'
         }
         actions={
           <div className="flex items-center gap-2">
-            <Badge tone="emerald">Live</Badge>
-            <Button variant="outline" onClick={() => load()} title="Refresh now">
-              <RefreshCw className="h-4 w-4" />
-            </Button>
             {canReport && (
               <Button variant="danger" onClick={openReportModal}>
                 <Plus className="h-4 w-4" /> Report Breakdown

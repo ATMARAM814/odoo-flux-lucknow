@@ -30,7 +30,7 @@ export function FinesPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     vehicleId: 'V07',
-    fineDatetime: new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 16),
+    fineDatetime: new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10),
     reason: 'Red light jump',
     amountRupees: '1000',
     referenceNumber: `PN-CH-${Math.floor(Math.random() * 9000 + 1000)}`,
@@ -59,7 +59,7 @@ export function FinesPage() {
         method: 'POST',
         body: JSON.stringify({
           vehicleId: form.vehicleId.toUpperCase(),
-          fineDatetime: `${form.fineDatetime}:00+05:30`,
+          fineDatetime: `${form.fineDatetime}T12:00:00+05:30`,
           reason: form.reason,
           amountPaise: Math.round((Number(form.amountRupees) || 0) * 100),
           referenceNumber: form.referenceNumber,
@@ -162,20 +162,20 @@ export function FinesPage() {
         </Card>
       )}
 
-      <Modal open={open} title="Record Traffic Fine & Lookup Driver" onClose={() => setOpen(false)}>
+      <Modal open={open} title="Add Traffic Fine" onClose={() => setOpen(false)}>
         <form onSubmit={handleCreate} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <Input label="Vehicle ID" value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })} required />
             <Input label="Challan Reference" value={form.referenceNumber} onChange={(e) => setForm({ ...form, referenceNumber: e.target.value })} required />
           </div>
-          <Input label="Fine Date & Time (IST)" type="datetime-local" value={form.fineDatetime} onChange={(e) => setForm({ ...form, fineDatetime: e.target.value })} required />
+          <Input label="Fine Date" type="date" value={form.fineDatetime} onChange={(e) => setForm({ ...form, fineDatetime: e.target.value })} required />
           <div className="grid grid-cols-2 gap-3">
             <Input label="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required />
             <Input label="Amount (₹)" type="number" min="0" value={form.amountRupees} onChange={(e) => setForm({ ...form, amountRupees: e.target.value })} required />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit">Record & Lookup</Button>
+            <Button type="submit">Save Fine</Button>
           </div>
         </form>
       </Modal>

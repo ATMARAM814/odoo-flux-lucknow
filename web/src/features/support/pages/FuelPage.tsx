@@ -116,25 +116,6 @@ export function FuelPage() {
         <LoadingState />
       ) : (
         <div className="space-y-6">
-          {costs.length > 0 && (
-            <Card className="p-4">
-              <h3 className="text-sm font-semibold text-navy-900 dark:text-white mb-3">Vehicle-wise Running Cost (₹)</h3>
-              <div className="h-60">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={costs.map((c) => ({ name: c.vehicleId, fuel: c.fuelPaise / 100, service: c.servicePaise / 100, other: c.otherPaise / 100 }))}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="name" fontSize={12} />
-                    <YAxis fontSize={12} />
-                    <Tooltip />
-                    <Bar dataKey="fuel" stackId="a" fill="#0ea19e" name="Fuel (₹)" />
-                    <Bar dataKey="service" stackId="a" fill="#f59e0b" name="Service (₹)" />
-                    <Bar dataKey="other" stackId="a" fill="#1f365f" name="Other (₹)" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          )}
-
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
