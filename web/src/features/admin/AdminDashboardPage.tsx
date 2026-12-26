@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -33,7 +33,6 @@ import {
 import { apiRequest } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
 import { ROLE_LABELS, UserRole, formatDate, formatDateTime, formatPaise } from '../../shared/types';
-const InstructorsPage = lazy(() => import('../operations/pages/InstructorsPage').then((m) => ({ default: m.InstructorsPage })));
 import {
   Badge,
   Button,
@@ -140,7 +139,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [peopleSubTab, setPeopleSubTab] = useState<'staff' | 'instructors' | 'users'>('staff');
+  const [peopleSubTab, setPeopleSubTab] = useState<'staff' | 'users'>('staff');
 
   // Staff modal
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -450,12 +449,12 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
             const userList = users.filter((u) => u.role === 'learner' || u.role === 'parent');
             return (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex rounded-xl border border-slate-200 dark:border-navy-800 bg-white dark:bg-navy-900 p-1 shadow-sm">
+                <div className="space-y-3">
+                  <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200 dark:border-navy-800 bg-white dark:bg-navy-900 p-1 shadow-sm">
                     <button
                       type="button"
                       onClick={() => setPeopleSubTab('staff')}
-                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                      className={`w-full rounded-lg px-4 py-2 text-xs font-semibold transition ${
                         peopleSubTab === 'staff'
                           ? 'bg-teal-600 text-white shadow-sm'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
@@ -465,19 +464,8 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPeopleSubTab('instructors')}
-                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
-                        peopleSubTab === 'instructors'
-                          ? 'bg-teal-600 text-white shadow-sm'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
-                      }`}
-                    >
-                      Instructors &amp; Shifts
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setPeopleSubTab('users')}
-                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                      className={`w-full rounded-lg px-4 py-2 text-xs font-semibold transition ${
                         peopleSubTab === 'users'
                           ? 'bg-teal-600 text-white shadow-sm'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
@@ -487,16 +475,18 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                     </button>
                   </div>
                   {peopleSubTab === 'staff' && (
-                    <Button onClick={() => setUserModalOpen(true)}>
-                      <Plus className="h-4 w-4" /> Create Staff Account
-                    </Button>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-slate-500">Office Staff &amp; Instructors.</p>
+                      <Button onClick={() => setUserModalOpen(true)}>
+                        <Plus className="h-4 w-4" /> Create Staff Account
+                      </Button>
+                    </div>
                   )}
                 </div>
 
                 {/* SECTION A: STAFF */}
                 {peopleSubTab === 'staff' && (
                 <div className="space-y-2">
-                  <p className="text-xs text-slate-500">Admin, Office Staff &amp; Instructors.</p>
                   <Card className="overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
@@ -542,14 +532,7 @@ export function AdminDashboardPage({ activeTab = 'overview' }: { activeTab?: Tab
                 </div>
                 )}
 
-                {/* SECTION B: INSTRUCTORS & SHIFTS */}
-                {peopleSubTab === 'instructors' && (
-                  <Suspense fallback={<LoadingState label="Loading instructors..." />}>
-                    <InstructorsPage />
-                  </Suspense>
-                )}
-
-                {/* SECTION C: USERS (STUDENTS & PARENTS) */}
+                {/* SECTION B: USERS (STUDENTS & PARENTS) */}
                 {peopleSubTab === 'users' && (
                 <div className="space-y-2">
                   <p className="text-xs text-slate-500">Registered Student &amp; Parent accounts with linked relationships.</p>
