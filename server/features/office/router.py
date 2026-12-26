@@ -89,6 +89,9 @@ router = APIRouter(prefix="/api/v1/office", tags=["office"])
 from .razorpay_router import razorpay_router  # noqa: E402
 router.include_router(razorpay_router)
 
+from .payroll_router import payroll_router  # noqa: E402
+router.include_router(payroll_router)
+
 ALLOWED_UPLOAD_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
 IST = timezone(timedelta(hours=5, minutes=30))
 
