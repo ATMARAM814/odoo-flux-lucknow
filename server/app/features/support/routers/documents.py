@@ -3,7 +3,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+import httpx
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -156,6 +157,40 @@ def create_document(
     return _to_out(doc)
 
 
+def _storage_configured() -> bool:
+    return bool(settings.supabase_url and settings.supabase_secret_key)
+
+
+def _upload_to_supabase_storage(object_path: str, content: bytes, content_type: str) -> str:
+    url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_storage_bucket}/{object_path}"
+    headers = {
+        "apikey": settings.supabase_secret_key,
+        "Authorization": f"Bearer {settings.supabase_secret_key}",
+        "Content-Type": content_type,
+        "x-upsert": "true",
+    }
+    resp = httpx.post(url, headers=headers, content=content, timeout=20.0)
+    if resp.status_code >= 400:
+        raise AppError(502, "STORAGE_UPLOAD_FAILED", f"Supabase Storage upload failed: {resp.text}")
+    return f"supabase://{settings.supabase_storage_bucket}/{object_path}"
+
+
+def _download_from_supabase_storage(file_path: str) -> bytes:
+    prefix = f"supabase://{settings.supabase_storage_bucket}/"
+    object_path = file_path[len(prefix):] if file_path.startswith(prefix) else file_path
+    url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_storage_bucket}/{object_path}"
+    headers = {
+        "apikey": settings.supabase_secret_key,
+        "Authorization": f"Bearer {settings.supabase_secret_key}",
+    }
+    resp = httpx.get(url, headers=headers, timeout=20.0)
+    if resp.status_code == 404:
+        raise AppError(404, "FILE_NOT_FOUND", "Document file not found in cloud storage")
+    if resp.status_code >= 400:
+        raise AppError(502, "STORAGE_DOWNLOAD_FAILED", f"Supabase Storage download failed: {resp.text}")
+    return resp.content
+
+
 @router.post("/documents/upload", response_model=DocumentOut, status_code=201)
 async def upload_document(
     vehicle_id: str = Form(..., alias="vehicleId"),
@@ -170,13 +205,20 @@ async def upload_document(
     if not db.query(Vehicle).filter(Vehicle.id == vehicle_id).first():
         raise AppError(404, "VEHICLE_NOT_FOUND", f"Vehicle '{vehicle_id}' not found")
 
-    upload_dir = Path(settings.upload_dir) / "vehicle_docs"
-    upload_dir.mkdir(parents=True, exist_ok=True)
     doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
-    safe_name = Path(file.filename or "document.bin").name
-    dest = upload_dir / f"{doc_id}_{safe_name}"
+    safe_name = Path(file.filename or "document.bin").name.replace(" ", "_")
+    mime_type = file.content_type or "application/octet-stream"
     content = await file.read()
-    dest.write_bytes(content)
+
+    if _storage_configured():
+        object_path = f"{vehicle_id}/{doc_id}_{safe_name}"
+        stored_path = _upload_to_supabase_storage(object_path, content, mime_type)
+    else:
+        upload_dir = Path(settings.upload_dir) / "vehicle_docs"
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        dest = upload_dir / f"{doc_id}_{safe_name}"
+        dest.write_bytes(content)
+        stored_path = str(dest)
 
     doc = VehicleDocument(
         id=doc_id,
@@ -187,8 +229,8 @@ async def upload_document(
         expiry_date=expiry_date,
         verification_status="pending",
         file_name=safe_name,
-        file_path=str(dest),
-        mime_type=file.content_type or "application/octet-stream",
+        file_path=stored_path,
+        mime_type=mime_type,
         is_synthetic=True,
     )
     db.add(doc)
@@ -206,9 +248,25 @@ def download_document_file(
     _user: CurrentUser = Depends(require_roles("admin", "staff", "mechanic")),
 ):
     doc = db.query(VehicleDocument).filter(VehicleDocument.id == doc_id).first()
-    if not doc or not doc.file_path or not Path(doc.file_path).exists():
+    if not doc or not doc.file_path:
         raise AppError(404, "FILE_NOT_FOUND", "Document file not available")
-    return FileResponse(doc.file_path, filename=doc.file_name or doc.id, media_type=doc.mime_type or "application/octet-stream")
+
+    mime = doc.mime_type or "application/octet-stream"
+    filename = doc.file_name or doc.id
+
+    if doc.file_path.startswith("supabase://"):
+        if not _storage_configured():
+            raise AppError(500, "STORAGE_NOT_CONFIGURED", "Supabase Storage credentials are missing")
+        content = _download_from_supabase_storage(doc.file_path)
+        return Response(
+            content=content,
+            media_type=mime,
+            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        )
+
+    if not Path(doc.file_path).exists():
+        raise AppError(404, "FILE_NOT_FOUND", "Document file not available")
+    return FileResponse(doc.file_path, filename=filename, media_type=mime)
 
 
 @router.patch("/documents/{doc_id}", response_model=DocumentOut)

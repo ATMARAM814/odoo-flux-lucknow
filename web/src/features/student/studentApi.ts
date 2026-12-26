@@ -26,7 +26,7 @@ export interface StudentAlert {
 }
 
 export const studentApi = {
-  // --- Atharv: Office Module (real JWT auth, strict learner ownership) ---
+  // --- Office Module (real JWT auth, strict learner ownership) ---
   getProfile: (learnerId: string) => apiRequest<Learner>(`/office/learners/${learnerId}`),
   updateProfile: (
     learnerId: string,
@@ -80,7 +80,7 @@ export const studentApi = {
   getBalance: (learnerId: string) =>
     apiRequest<StudentBalance>(`/office/balance?learnerId=${encodeURIComponent(learnerId)}`),
 
-  // --- Rutraj: Operations Module (reused directly) ---
+  // --- Operations Module (reused directly) ---
   getUsage: opsApi.getUsage,
   getProgress: opsApi.getProgress,
   getLessons: (learnerId: string) => opsApi.listLessons({ learnerId }),
@@ -91,7 +91,7 @@ export const studentApi = {
   listInstructors: opsApi.listInstructors,
   listVehicles: opsApi.listVehicles,
 
-  // --- Shantanu: Support Module (licences, mock tests, readiness, alerts) ---
+  // --- Support Module (licences, mock tests, readiness, alerts) ---
   getLicenceSummary: (learnerId: string) =>
     apiRequest<any>(`/support/summary/${encodeURIComponent(learnerId)}`),
   getAlerts: () => apiRequest<StudentAlert[]>('/support/alerts'),

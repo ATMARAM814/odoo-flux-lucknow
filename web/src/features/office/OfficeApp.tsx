@@ -44,7 +44,7 @@ const SUBTITLES: Record<ViewKey, string> = {
   payroll: "Instructor payouts from completed actual teaching minutes",
 };
 
-const UNDER_DEV_VIEWS = new Set<ViewKey>(["reports", "enrollments", "billing", "payroll"]);
+const UNDER_DEV_VIEWS = new Set<ViewKey>();
 
 function UnderDevelopmentCard({ title }: { title: string }) {
   return (
@@ -219,7 +219,7 @@ export function OfficeApp({ embedded = false }: { embedded?: boolean }) {
               onChange={(e) => handleSwitchUser(e.target.value)}
             >
               {demoUsers.length === 0 ? (
-                <option value="U_ADMIN">Atharv (Owner / Admin)</option>
+                <option value="U_ADMIN">Owner / Admin</option>
               ) : (
                 demoUsers.map((u) => (
                   <option key={u.userId} value={u.userId}>

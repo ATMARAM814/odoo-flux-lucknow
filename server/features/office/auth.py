@@ -37,7 +37,7 @@ class UserContext:
 
 # Seeded demo accounts (synthetic only)
 DEMO_USERS: dict[str, UserContext] = {
-    "U_ADMIN": UserContext("U_ADMIN", "admin", display_name="Atharv (Owner / Admin)"),
+    "U_ADMIN": UserContext("U_ADMIN", "admin", display_name="Owner / Admin"),
     "U_STAFF": UserContext("U_STAFF", "staff", display_name="Meera (Front Office)"),
     "U_I02": UserContext("U_I02", "instructor", instructor_id="I02", display_name="Vikram (Instructor I02)"),
     "U_L01": UserContext("U_L01", "learner", learner_id="L01", display_name="Rahul Sharma (L01)"),

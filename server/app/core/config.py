@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     operations_api_url: str = "http://localhost:8000/api/v1/operations"
     support_api_url: str = "http://localhost:8000/api/v1/support"
     upload_dir: str = "./uploads"
+    supabase_url: str | None = None
+    supabase_secret_key: str | None = None
+    supabase_storage_bucket: str = "vehicle-docs"
     theory_readiness_threshold_percent: int = 80
 
     # Operations scheduling & pricing rules

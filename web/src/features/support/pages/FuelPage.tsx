@@ -101,7 +101,7 @@ export function FuelPage() {
     <div>
       <PageHeader
         title="Fuel & Vehicle Expenses"
-        subtitle="Integer-paise ledger synced to Atharv's owner reports via /api/v1/support/fleet-costs"
+        subtitle="Integer-paise ledger synced to owner reports via /api/v1/support/fleet-costs"
         actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Record Expense</Button>}
       />
 

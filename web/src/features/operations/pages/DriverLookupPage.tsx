@@ -32,7 +32,7 @@ export const DriverLookupPage: React.FC = () => {
       <div>
         <h2 className="text-xl font-bold text-navy-900 dark:text-white">Actual Driver Lookup</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Vehicle + timestamp lookup API for Shantanu&apos;s traffic fine attribution module
+          Vehicle + timestamp lookup API for traffic fine attribution module
         </p>
       </div>
 
