@@ -20,14 +20,13 @@ else:
         # PgBouncer transaction pooling requires disabling server-side prepared statements in psycopg3.
         kwargs["connect_args"] = {"prepare_threshold": None}
     if os.getenv("VERCEL"):
-        kwargs["pool_size"] = 1
-        kwargs["max_overflow"] = 2
-        kwargs["pool_timeout"] = 15
-        kwargs["pool_recycle"] = 120
+        # PgBouncer Transaction Mode (port 6543) handles pooling server-side;
+        # NullPool prevents client-side QueuePool timeouts on parallel serverless requests.
+        kwargs["poolclass"] = NullPool
     else:
         kwargs["pool_pre_ping"] = True
-        kwargs["pool_size"] = 2
-        kwargs["max_overflow"] = 3
+        kwargs["pool_size"] = 5
+        kwargs["max_overflow"] = 10
         kwargs["pool_timeout"] = 15
         kwargs["pool_recycle"] = 180
 
