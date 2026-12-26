@@ -48,7 +48,7 @@ from app.features.operations.scheduler import (
 )
 
 # Process-level mutex ensuring atomic slot checks under concurrent SQLite test threads.
-# On PostgreSQL, row-level locks / SELECT ... FOR UPDATE provide multi-process safety.
+# On PostgreSQL, row-level locks / SELECT ... FOR UPDATE provide multi-process safety.0000000000000000000000000000000000000000000000
 _booking_lock = threading.Lock()
 
 

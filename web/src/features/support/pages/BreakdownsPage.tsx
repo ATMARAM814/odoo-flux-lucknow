@@ -200,9 +200,9 @@ export function BreakdownsPage() {
           </div>
           <Input label="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} required />
           <Textarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required />
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2" >
             <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button variant="danger" type="submit">Dispatch Breakdown Alert</Button>
+            <Button variant="danger" type="submit" >Dispatch Breakdown Alert</Button>
           </div>
         </form>
       </Modal>
