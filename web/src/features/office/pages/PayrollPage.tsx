@@ -662,9 +662,6 @@ export function PayrollPage() {
                             <button className="fg-btn fg-btn-sm" onClick={() => handleStatusChange(p, "failed")}>Fail</button>
                           </>
                         )}
-                        {p.status === "paid" && (
-                          <button className="fg-btn fg-btn-sm" onClick={() => handleStatusChange(p, "reversed")}>Reverse</button>
-                        )}
                       </div>
                     </td>
                   </tr>

@@ -761,6 +761,12 @@ def update_payout_status(
         raise OfficeError(404, "PAYMENT_NOT_FOUND", f"Payment '{payment_id}' not found.")
 
     old_status = payment.status
+    if old_status == "paid":
+        raise OfficeError(
+            409,
+            "PAYOUT_ALREADY_PAID",
+            "Completed payouts cannot be reversed or modified.",
+        )
     payment.status = payload.status
     if payload.failure_reason is not None:
         payment.failure_reason = payload.failure_reason
