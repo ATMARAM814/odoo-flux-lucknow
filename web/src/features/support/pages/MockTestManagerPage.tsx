@@ -6,6 +6,8 @@ import {
   Download,
   Edit3,
   GraduationCap,
+  Lock,
+  Play,
   Plus,
   Trash2,
   Users,
@@ -64,6 +66,7 @@ interface OverviewResponse {
     totalLearners: number;
     readyForTheory: number;
     scheduledCount: number;
+    liveCount?: number;
     completedCount: number;
   };
   learners: LearnerOverviewRow[];
@@ -192,6 +195,26 @@ export function MockTestManagerPage() {
       load();
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Failed to cancel test', 'error');
+    }
+  };
+
+  const handleStartExam = async (t: ScheduledTest) => {
+    try {
+      await apiRequest(`/support/mock-tests/scheduled/${t.id}/start`, { method: 'POST' });
+      toast.push(`Unlocked & started exam for ${t.learnerName}. Student can now begin!`, 'success');
+      load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Failed to start exam', 'error');
+    }
+  };
+
+  const handleLockExam = async (t: ScheduledTest) => {
+    try {
+      await apiRequest(`/support/mock-tests/scheduled/${t.id}/lock`, { method: 'POST' });
+      toast.push(`Locked exam for ${t.learnerName}`, 'info');
+      load();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Failed to lock exam', 'error');
     }
   };
 
@@ -333,7 +356,7 @@ export function MockTestManagerPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatCard label="Total Learners" value={data.summary.totalLearners} icon={<Users className="h-5 w-5" />} tone="navy" />
           <StatCard label="Ready for Theory" value={data.summary.readyForTheory} sub={`≥ ${data.thresholdPercent}% best score`} icon={<GraduationCap className="h-5 w-5" />} tone="emerald" />
-          <StatCard label="Scheduled Tests" value={data.summary.scheduledCount} icon={<CalendarPlus className="h-5 w-5" />} tone="amber" />
+          <StatCard label="Scheduled / Live" value={data.summary.scheduledCount} sub={`${data.summary.liveCount ?? 0} live now`} icon={<CalendarPlus className="h-5 w-5" />} tone="amber" />
           <StatCard label="Completed Attempts" value={results.length} icon={<CheckCircle2 className="h-5 w-5" />} tone="teal" />
         </div>
       )}
@@ -409,7 +432,14 @@ export function MockTestManagerPage() {
                       <td className="px-4 py-3 text-xs">
                         {l.activeScheduledTest ? (
                           <div>
-                            <Badge tone="teal">{l.activeScheduledTest.testTypeLabel}</Badge>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge tone="teal">{l.activeScheduledTest.testTypeLabel}</Badge>
+                              {l.activeScheduledTest.status === 'started' ? (
+                                <Badge tone="emerald">LIVE</Badge>
+                              ) : (
+                                <Badge tone="amber">Locked</Badge>
+                              )}
+                            </div>
                             <p className="text-slate-500 mt-0.5 tabular-nums">Due: {formatDate(l.activeScheduledTest.scheduledDate)}</p>
                           </div>
                         ) : (
@@ -417,7 +447,17 @@ export function MockTestManagerPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                        <Button size="sm" onClick={() => openSchedule(l)}>
+                        {l.activeScheduledTest?.status === 'scheduled' && (
+                          <Button size="sm" onClick={() => handleStartExam(l.activeScheduledTest!)} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                            <Play className="h-3.5 w-3.5" /> Start Exam
+                          </Button>
+                        )}
+                        {l.activeScheduledTest?.status === 'started' && (
+                          <Button size="sm" variant="outline" onClick={() => handleLockExam(l.activeScheduledTest!)}>
+                            <Lock className="h-3.5 w-3.5" /> Lock
+                          </Button>
+                        )}
+                        <Button size="sm" variant={l.activeScheduledTest ? 'outline' : 'primary'} onClick={() => openSchedule(l)}>
                           <CalendarPlus className="h-3.5 w-3.5" /> {l.readinessStatus === 'needs_prep' ? 'Retest' : 'Schedule Test'}
                         </Button>
                         {l.activeScheduledTest && (

@@ -87,9 +87,27 @@ class ScheduleTestRequest(CamelModel):
 def list_questions(
     category: str | None = Query(default=None),
     test_type: str | None = Query(default=None, alias="testType"),
+    scheduled_test_id: str | None = Query(default=None, alias="scheduledTestId"),
     db: Session = Depends(get_db),
-    _user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
+    if user.role == "learner":
+        lid = user.learner_id or ""
+        q_sched = db.query(ScheduledMockTest).filter(
+            ScheduledMockTest.learner_id == lid,
+            ScheduledMockTest.status == "started",
+        )
+        if scheduled_test_id:
+            q_sched = q_sched.filter(ScheduledMockTest.id == scheduled_test_id)
+        active = q_sched.first()
+        if not active:
+            raise AppError(
+                403,
+                "EXAM_LOCKED",
+                "Mock test is locked. Please wait for office staff to start your scheduled exam.",
+            )
+        test_type = active.test_type
+
     rows = _filter_questions_for_type(db, category=category, test_type=test_type)
     return [
         {
@@ -143,7 +161,9 @@ def get_scheduled_overview(
         is_ready = bool(la) and best >= threshold
         if is_ready:
             ready_count += 1
-        active_sched = next((s for s in ls if s.status == "scheduled"), None)
+        active_sched = next((s for s in ls if s.status == "started"), None) or next(
+            (s for s in ls if s.status == "scheduled"), None
+        )
         learners_out.append(
             {
                 "learnerId": lid,
@@ -167,7 +187,8 @@ def get_scheduled_overview(
         "summary": {
             "totalLearners": len(learners_out),
             "readyForTheory": ready_count,
-            "scheduledCount": sum(1 for s in sched_rows if s.status == "scheduled"),
+            "scheduledCount": sum(1 for s in sched_rows if s.status in ("scheduled", "started")),
+            "liveCount": sum(1 for s in sched_rows if s.status == "started"),
             "completedCount": sum(1 for s in sched_rows if s.status == "completed"),
         },
         "learners": learners_out,
@@ -204,10 +225,16 @@ def schedule_mock_test(
     if payload.scheduled_date < date.today():
         raise AppError(422, "INVALID_DATE", "Scheduled test date cannot be in the past")
 
-    row = db.execute(
-        text("SELECT id, name FROM office_learners WHERE id = :lid"),
-        {"lid": payload.learner_id},
-    ).mappings().first()
+    try:
+        row = db.execute(
+            text("SELECT id, name FROM office_learners WHERE id = :lid"),
+            {"lid": payload.learner_id},
+        ).mappings().first()
+    except Exception:
+        row = db.execute(
+            text("SELECT learner_id AS id, name FROM core_users WHERE learner_id = :lid"),
+            {"lid": payload.learner_id},
+        ).mappings().first()
     if not row:
         raise AppError(404, "LEARNER_NOT_FOUND", f"Learner '{payload.learner_id}' not found")
 
@@ -236,6 +263,52 @@ def schedule_mock_test(
         due_at=datetime.now(IST),
     )
 
+    db.commit()
+    db.refresh(rec)
+    return _serialize_scheduled(rec)
+
+
+@router.post("/mock-tests/scheduled/{test_id}/start")
+def start_scheduled_test(
+    test_id: str,
+    db: Session = Depends(get_db),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+):
+    rec = db.query(ScheduledMockTest).filter(ScheduledMockTest.id == test_id).first()
+    if not rec:
+        raise AppError(404, "SCHEDULED_TEST_NOT_FOUND", f"Scheduled test '{test_id}' not found")
+    if rec.status == "completed":
+        raise AppError(409, "EXAM_ALREADY_COMPLETED", "Cannot start an already completed examination.")
+    rec.status = "started"
+    upsert_notification(
+        db,
+        dedupe_key=f"started-mock:{rec.id}",
+        notification_type="mock_test",
+        title=f"{TEST_TYPE_LABELS.get(rec.test_type, rec.test_type)} Started — Join Now",
+        message=f"Office staff has started your {TEST_TYPE_LABELS.get(rec.test_type, rec.test_type)}. Open Mock Tests in your Student Portal to begin your exam.",
+        learner_id=rec.learner_id,
+        recipient_role="learner",
+        source_id=rec.id,
+        due_at=datetime.now(IST),
+    )
+    db.commit()
+    db.refresh(rec)
+    return _serialize_scheduled(rec)
+
+
+@router.post("/mock-tests/scheduled/{test_id}/lock")
+def lock_scheduled_test(
+    test_id: str,
+    db: Session = Depends(get_db),
+    _user: CurrentUser = Depends(require_roles("admin", "staff")),
+):
+    rec = db.query(ScheduledMockTest).filter(ScheduledMockTest.id == test_id).first()
+    if not rec:
+        raise AppError(404, "SCHEDULED_TEST_NOT_FOUND", f"Scheduled test '{test_id}' not found")
+    if rec.status == "completed":
+        raise AppError(409, "EXAM_ALREADY_COMPLETED", "Cannot lock an already completed examination.")
+    rec.status = "scheduled"
+    cancel_notification_by_key(db, f"started-mock:{rec.id}")
     db.commit()
     db.refresh(rec)
     return _serialize_scheduled(rec)
@@ -422,7 +495,27 @@ def submit_mock_test(
 
     scheduled_rec: ScheduledMockTest | None = None
     effective_test_type = payload.test_type
-    if payload.scheduled_test_id:
+
+    if user.role == "learner":
+        if not payload.scheduled_test_id:
+            raise AppError(
+                403,
+                "EXAM_LOCKED",
+                "Mock test is locked. Please wait for office staff to start your scheduled exam.",
+            )
+        scheduled_rec = db.query(ScheduledMockTest).filter(ScheduledMockTest.id == payload.scheduled_test_id).first()
+        if not scheduled_rec or scheduled_rec.learner_id != learner_id:
+            raise AppError(403, "FORBIDDEN", "This scheduled examination is not assigned to your account.")
+        if scheduled_rec.status == "completed":
+            raise AppError(409, "EXAM_ALREADY_COMPLETED", "This scheduled examination has already been submitted.")
+        if scheduled_rec.status != "started":
+            raise AppError(
+                403,
+                "EXAM_LOCKED",
+                "This examination is locked until office staff starts it.",
+            )
+        effective_test_type = scheduled_rec.test_type
+    elif payload.scheduled_test_id:
         scheduled_rec = db.query(ScheduledMockTest).filter(ScheduledMockTest.id == payload.scheduled_test_id).first()
         if scheduled_rec:
             if scheduled_rec.status == "completed":
@@ -481,11 +574,12 @@ def submit_mock_test(
     db.add(attempt)
     db.flush()
 
-    if scheduled_rec and scheduled_rec.status == "scheduled":
+    if scheduled_rec and scheduled_rec.status in ("scheduled", "started"):
         scheduled_rec.status = "completed"
         scheduled_rec.attempt_id = attempt.id
         scheduled_rec.score_percent = score_pct
         cancel_notification_by_key(db, f"scheduled-mock:{scheduled_rec.id}")
+        cancel_notification_by_key(db, f"started-mock:{scheduled_rec.id}")
         upsert_notification(
             db,
             dedupe_key=f"completed-mock-staff:{attempt.id}",
