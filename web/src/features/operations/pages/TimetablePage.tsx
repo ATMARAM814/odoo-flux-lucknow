@@ -119,12 +119,7 @@ export const TimetablePage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-navy-900 dark:text-white">Scheduled Bookings</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            View daily scheduled lessons and bookings · 6:00 AM – 8:00 PM IST
-          </p>
-        </div>
+        <h2 className="text-xl font-bold text-navy-900 dark:text-white">Scheduled Bookings</h2>
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="date"
@@ -157,11 +152,11 @@ export const TimetablePage: React.FC = () => {
 
       {true ? (
         <Card className="space-y-4">
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <select
               value={filterInstructor}
               onChange={(e) => setFilterInstructor(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-800"
             >
               <option value="">All Instructors</option>
               {instructors.map((i) => (
@@ -171,7 +166,7 @@ export const TimetablePage: React.FC = () => {
             <select
               value={filterVehicle}
               onChange={(e) => setFilterVehicle(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-800"
             >
               <option value="">All Vehicles</option>
               {vehicles.map((v) => (
@@ -181,7 +176,7 @@ export const TimetablePage: React.FC = () => {
             <select
               value={filterKind}
               onChange={(e) => setFilterKind(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-navy-700 dark:bg-navy-800"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-800"
             >
               <option value="">All Kinds</option>
               {['road', 'trial', 'extra', 'refresher', 'theory', 'simulator', 'rto'].map((k) => (
