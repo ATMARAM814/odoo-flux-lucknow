@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import os
 from pathlib import Path
 import re
 from typing import Any, Optional
 import uuid
 
+import httpx
 from fastapi import APIRouter, Depends, File, Form, Header, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -894,11 +896,34 @@ async def upload_learner_document(
     if len(data) > cfg.max_upload_bytes:
         raise OfficeError(422, "FILE_TOO_LARGE", "Maximum file size is 5 MB.")
 
-    target_dir = cfg.upload_dir / learner_id
-    target_dir.mkdir(parents=True, exist_ok=True)
     doc_id = new_id("DOC")
-    target_path = target_dir / f"{doc_id}_{safe_name}"
-    target_path.write_bytes(data)
+    mime_type = file.content_type or "application/octet-stream"
+    supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+    supabase_key = os.getenv("SUPABASE_SECRET_KEY", "")
+    bucket = os.getenv("SUPABASE_STORAGE_BUCKET", "vehicle-docs")
+
+    if supabase_url and supabase_key:
+        object_path = f"student_docs/{learner_id}/{doc_id}_{safe_name.replace(' ', '_')}"
+        resp = httpx.post(
+            f"{supabase_url}/storage/v1/object/{bucket}/{object_path}",
+            headers={
+                "apikey": supabase_key,
+                "Authorization": f"Bearer {supabase_key}",
+                "Content-Type": mime_type,
+                "x-upsert": "true",
+            },
+            content=data,
+            timeout=20.0,
+        )
+        if resp.status_code >= 400:
+            raise OfficeError(502, "STORAGE_UPLOAD_FAILED", f"Supabase Storage upload failed: {resp.text}")
+        storage_path = f"supabase://{bucket}/{object_path}"
+    else:
+        target_dir = cfg.upload_dir / learner_id
+        target_dir.mkdir(parents=True, exist_ok=True)
+        target_path = target_dir / f"{doc_id}_{safe_name}"
+        target_path.write_bytes(data)
+        storage_path = str(target_path)
 
     doc = Document(
         id=doc_id,
@@ -907,9 +932,9 @@ async def upload_learner_document(
         title=title.strip() or safe_name,
         status="received",
         file_name=safe_name,
-        mime_type=file.content_type or "application/octet-stream",
+        mime_type=mime_type,
         size_bytes=len(data),
-        storage_path=str(target_path),
+        storage_path=storage_path,
         notes=notes or None,
     )
     db.add(doc)
@@ -990,10 +1015,36 @@ def download_document_file(
     _ensure_learner_access(db, user, doc.learner_id)
     if not doc.storage_path:
         raise OfficeError(404, "FILE_NOT_STORED", "No binary file attached to this document record.")
+    mime = doc.mime_type or "application/octet-stream"
+    filename = doc.file_name or doc.id
+
+    if doc.storage_path.startswith("supabase://"):
+        supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+        supabase_key = os.getenv("SUPABASE_SECRET_KEY", "")
+        bucket = os.getenv("SUPABASE_STORAGE_BUCKET", "vehicle-docs")
+        if not (supabase_url and supabase_key):
+            raise OfficeError(500, "STORAGE_NOT_CONFIGURED", "Supabase Storage credentials are missing.")
+        prefix = f"supabase://{bucket}/"
+        object_path = doc.storage_path[len(prefix):] if doc.storage_path.startswith(prefix) else doc.storage_path
+        resp = httpx.get(
+            f"{supabase_url}/storage/v1/object/{bucket}/{object_path}",
+            headers={"apikey": supabase_key, "Authorization": f"Bearer {supabase_key}"},
+            timeout=20.0,
+        )
+        if resp.status_code == 404:
+            raise OfficeError(404, "FILE_MISSING", "Stored file not found in cloud storage.")
+        if resp.status_code >= 400:
+            raise OfficeError(502, "STORAGE_DOWNLOAD_FAILED", f"Supabase Storage download failed: {resp.text}")
+        return Response(
+            content=resp.content,
+            media_type=mime,
+            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        )
+
     path = Path(doc.storage_path)
     if not path.exists():
         raise OfficeError(404, "FILE_MISSING", "Stored file not found on disk.")
-    return FileResponse(path=str(path), media_type=doc.mime_type or "application/octet-stream", filename=doc.file_name or path.name)
+    return FileResponse(path=str(path), media_type=mime, filename=filename)
 
 
 # --- Module 6: Billing, Invoices, Payments & Charge Sync ---
